@@ -6,6 +6,7 @@
 #include <ATen/ATen.h>
 #include <ATen/NativeFunctions.h>
 #include <ATen/Dispatch.h>
+#include "../aten_compat.h"
 #include <ATen/cuda/CUDAApplyUtils.cuh>
 
 
@@ -329,14 +330,14 @@ int FlowProjection_gpu_forward_kernel(
 //    printf("I am here\n");
 	//extract the data of CudaTensor and use kernel to calculate.
 
-	AT_DISPATCH_FLOATING_TYPES(input1.type(), "FlowProjection_gpu_forward_kernelfunc", ([&] {
+	AT_DISPATCH_FLOATING_TYPES(DAIN_DISPATCH_TYPE(input1), "FlowProjection_gpu_forward_kernelfunc", ([&] {
 	FlowProjection_gpu_forward_kernelfunc<<<grid,block,0, stream >>>(
 			nElement, //to let the nummous
 			w,h,channel,
 			input1_b_stride,input1_c_stride,input1_h_stride,input1_w_stride,
 			count_b_stride,count_c_stride,count_h_stride,count_w_stride,
 
-			input1.data<scalar_t>(),count.data<scalar_t>(),output.data<scalar_t>()
+			dain_data_ptr<scalar_t>(input1),dain_data_ptr<scalar_t>(count),dain_data_ptr<scalar_t>(output)
 			);
 								}));
 
@@ -347,7 +348,7 @@ int FlowProjection_gpu_forward_kernel(
 		return error;
 	}
 //    printf("I am there\n");
-	AT_DISPATCH_FLOATING_TYPES(input1.type(), "FlowProjectionAveraging_kernelfunc", ([&] {
+	AT_DISPATCH_FLOATING_TYPES(DAIN_DISPATCH_TYPE(input1), "FlowProjectionAveraging_kernelfunc", ([&] {
 
     FlowProjectionAveraging_kernelfunc<<<grid,block,0,stream>>>(
     		nElement, //to let the nummous
@@ -355,7 +356,7 @@ int FlowProjection_gpu_forward_kernel(
 			input1_b_stride,input1_c_stride,input1_h_stride,input1_w_stride,
 			count_b_stride,count_c_stride,count_h_stride,count_w_stride,
 
-			input1.data<scalar_t>(),count.data<scalar_t>(),output.data<scalar_t>()
+			dain_data_ptr<scalar_t>(input1),dain_data_ptr<scalar_t>(count),dain_data_ptr<scalar_t>(output)
     );				
 	}));
 
@@ -374,14 +375,14 @@ int FlowProjection_gpu_forward_kernel(
     if(fillhole){
 
 //        printf("use flow fill hole\n");
-    	AT_DISPATCH_FLOATING_TYPES(input1.type(), "FlowFillhole_kernelfunc", ([&] {
+    	AT_DISPATCH_FLOATING_TYPES(DAIN_DISPATCH_TYPE(input1), "FlowFillhole_kernelfunc", ([&] {
     FlowFillhole_kernelfunc<<<grid,block,0,stream>>>(
     		nElement, //to let the nummous
 			w,h,channel,
 			input1_b_stride,input1_c_stride,input1_h_stride,input1_w_stride,
 			count_b_stride,count_c_stride,count_h_stride,count_w_stride,
 
-			input1.data<scalar_t>(),count.data<scalar_t>(),output.data<scalar_t>()
+			dain_data_ptr<scalar_t>(input1),dain_data_ptr<scalar_t>(count),dain_data_ptr<scalar_t>(output)
         );
 					}));
 
@@ -429,17 +430,17 @@ int FlowProjection_gpu_backward_kernel(
 	grid = dim3( (w + BLOCKDIMX - 1)/ BLOCKDIMX, (h + BLOCKDIMY - 1) / BLOCKDIMY, batch);
     if(BLOCKDIMX != 32 || BLOCKDIMY != 16||DEBUG)
         printf("BLOCKDIMX revised to %d, BLOCKDIMY revised to %d \n", BLOCKDIMX,BLOCKDIMY);
-    	AT_DISPATCH_FLOATING_TYPES(input1.type(), "FlowProjection_gpu_backward_kernelfunc", ([&] {
+    	AT_DISPATCH_FLOATING_TYPES(DAIN_DISPATCH_TYPE(input1), "FlowProjection_gpu_backward_kernelfunc", ([&] {
 	FlowProjection_gpu_backward_kernelfunc <<<grid,block,0, stream>>>(
 			nElement, //to let the nummous
 			w,h,channel,
 			input1_b_stride,input1_c_stride,input1_h_stride,input1_w_stride,
 			count_b_stride,count_c_stride,count_h_stride,count_w_stride,
 
-			input1.data<scalar_t>(),
-			count.data<scalar_t>(),
-			gradoutput.data<scalar_t>(),
-			gradinput1.data<scalar_t>()
+			dain_data_ptr<scalar_t>(input1),
+			dain_data_ptr<scalar_t>(count),
+			dain_data_ptr<scalar_t>(gradoutput),
+			dain_data_ptr<scalar_t>(gradinput1)
 			);
 		}));
 

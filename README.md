@@ -107,10 +107,10 @@ If you find the code and datasets useful in your research, please cite:
 - Cuda & Cudnn (We test with Cuda = 9.0 and Cudnn = 7.0)
 - PyTorch (The customized depth-aware flow projection and other layers require ATen API in PyTorch = 1.0.0)
 - GCC (Compiling PyTorch 1.0.0 extension files (.c/.cu) requires gcc = 4.9.1 and nvcc = 9.0 compilers)
-- NVIDIA GPU (We use Titan X (Pascal) with compute = 6.1. `my_package/compiler_args.py` also emits Volta/Turing arches and the current GPU arch when CUDA is available.)
+- NVIDIA GPU (We use Titan X (Pascal) with compute = 6.1. `my_package/compiler_args.py` emits every listed GPU arch that the installed `nvcc` supports, and also adds the current GPU arch when CUDA is available.)
 - Python packages listed in `requirements.txt`
 
-The original research environment is still the reference setup. Newer PyTorch / CUDA stacks may need extra compiler flags, but the Python utilities in this branch no longer depend on removed APIs such as `scipy.misc.imread`.
+The original research environment is still the reference setup. Newer PyTorch / CUDA stacks may need extra compiler flags, but the Python utilities in this branch no longer depend on removed APIs such as `scipy.misc.imread`. `compiler_args.py` selects the C++ dialect from the installed `ATen/ATen.h` guard when that header names one, and otherwise uses `-std=c++11` for PyTorch 1.0-1.4, `-std=c++14` for PyTorch 1.5-2.0, `-std=c++17` for PyTorch 2.1-2.13, and `-std=c++20` for PyTorch 2.14 or newer. PyTorch 2.14 headers reject C++17. `nvcc` accepts `-std=c++20` starting with CUDA 12, so a PyTorch 2.14 extension build needs a CUDA 12 toolkit.
 
 ### Installation
 This repository is the DAIN research code. It is not DAIN-App.
@@ -122,6 +122,8 @@ Download repository:
     $ pip install -r requirements.txt
 
 You also need a CUDA toolkit whose `nvcc` matches the PyTorch CUDA build, plus a working NVIDIA driver. If compilation cannot find CUDA, set `CUDA_HOME`, for example `export CUDA_HOME=/usr/local/cuda`.
+
+Both `build.sh` scripts check the toolkit before compiling. CUDA 10.1 and later expect `$CUDA_HOME/include/crt/host_defines.h`. If that file is missing, reinstall the CUDA development headers for the same toolkit version reported by `torch.version.cuda`. Copying `host_defines.h` into a new `crt/` directory makes that include recurse and does not fix the build. The check looks for PyTorch CUDA headers under both `torch/include` and the older `torch/lib/include` layout, and it requires `c10/cuda/impl/cuda_cmake_macros.h` only when the installed headers include that file. On Linux, set `CC` to choose the host compiler for both the `nvcc` probe and CUDA extension builds. With `CC` unset, both use the host compiler selected by `nvcc`. The compiler also needs a GCC release supported by that CUDA version: CUDA 10.1 supports GCC 8, and CUDA 11.8 supports GCC 11. If the error is `c10/cuda/impl/cuda_cmake_macros.h: No such file or directory`, reinstall PyTorch in the current environment; headers from `/usr/include/c10` belong to a different libtorch and cannot be mixed in.
 
 Before building Pytorch extensions, be sure you have `pytorch >= 1.0.0` in the **current** Python environment:
     

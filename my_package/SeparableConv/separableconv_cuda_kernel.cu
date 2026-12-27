@@ -6,6 +6,7 @@
 #include <ATen/ATen.h>
 #include <ATen/NativeFunctions.h>
 #include <ATen/Dispatch.h>
+#include "../aten_compat.h"
 #include <ATen/cuda/CUDAApplyUtils.cuh>
 
 
@@ -164,7 +165,7 @@ int SeparableConvLayer_gpu_forward_kernel(
     if(BLOCKDIMX != 32 || BLOCKDIMY != 16||DEBUG)
         printf("BLOCKDIMX revised to %d, BLOCKDIMY revised to %d \n", BLOCKDIMX,BLOCKDIMY);
 	//extract the data of CudaTensor and use kernel to calculate.
-				AT_DISPATCH_FLOATING_TYPES(input1.type(), "DepthFlowProjection_gpu_backward", ([&] {
+				AT_DISPATCH_FLOATING_TYPES(DAIN_DISPATCH_TYPE(input1), "DepthFlowProjection_gpu_backward", ([&] {
 SeparableConvLayer_gpu_forward_kernelfunc<<<grid,block,0, stream >>>(
 			nElement, //to let the nummous
 			w,h,channel, filter_size,
@@ -173,7 +174,7 @@ SeparableConvLayer_gpu_forward_kernelfunc<<<grid,block,0, stream >>>(
 			input3_b_stride,input3_c_stride,input3_h_stride,input3_w_stride,
 			output_b_stride,output_c_stride,output_h_stride,output_w_stride,
 
-			input1.data<scalar_t>(),input2.data<scalar_t>(),input3.data<scalar_t>(), output.data<scalar_t>()
+			dain_data_ptr<scalar_t>(input1),dain_data_ptr<scalar_t>(input2),dain_data_ptr<scalar_t>(input3), dain_data_ptr<scalar_t>(output)
 			);
  					}));
 
@@ -225,7 +226,7 @@ int SeparableConvLayer_gpu_backward_kernel(
 //    cudaMemset((void*)gradinput2, 0, input2_b_stride * batch * sizeof(float));
 //    cudaMemset((void*)gradinput3, 0, input3_b_stride * batch * sizeof(float));
 
-				AT_DISPATCH_FLOATING_TYPES(input1.type(), "DepthFlowProjection_gpu_backward", ([&] {
+				AT_DISPATCH_FLOATING_TYPES(DAIN_DISPATCH_TYPE(input1), "DepthFlowProjection_gpu_backward", ([&] {
 SeparableConvLayer_gpu_backward_kernelfunc <<<grid,block,0, stream>>>(
 			nElement, //to let the nummous
 			w,h,channel, filter_size,
@@ -235,8 +236,8 @@ SeparableConvLayer_gpu_backward_kernelfunc <<<grid,block,0, stream>>>(
 			output_b_stride,output_c_stride,output_h_stride,output_w_stride,
 
 
-			input1.data<scalar_t>(), 			input2.data<scalar_t>(),         input3.data<scalar_t>(),  			gradoutput.data<scalar_t>(),
-			gradinput1.data<scalar_t>(), 			gradinput2.data<scalar_t>(),     gradinput3.data<scalar_t>()
+			dain_data_ptr<scalar_t>(input1), 			dain_data_ptr<scalar_t>(input2),         dain_data_ptr<scalar_t>(input3),  			dain_data_ptr<scalar_t>(gradoutput),
+			dain_data_ptr<scalar_t>(gradinput1), 			dain_data_ptr<scalar_t>(gradinput2),     dain_data_ptr<scalar_t>(gradinput3)
 			);
  					}));
 
