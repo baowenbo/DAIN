@@ -1,5 +1,6 @@
 # this is for wrapping the customized layer
 import torch
+from dain_cuda_runtime import require_cuda_kernels
 from torch.autograd import Function
 #import _ext.my_lib as my_lib
 from dain_cuda import import_cuda_extension, DAIN_BUILD_HINT
@@ -37,7 +38,7 @@ class minDepthFlowProjectionLayer(Function):
             # output = torch.cuda.FloatTensor(input1.data.size())
             count = torch.FloatTensor().resize_(input1.size(0), 1, input1.size(2), input1.size(3)).zero_()
             output = torch.FloatTensor().resize_(input1.size()).zero_()
-            err = my_lib.minDepthFlowProjectionLayer_cpu_forward(input1,input2, count, output,fillhole)
+            require_cuda_kernels(input1, "minDepthFlowProjectionLayer")
         if err != 0:
             print(err)
         # output = output/count # to divide the counter
@@ -84,9 +85,7 @@ class minDepthFlowProjectionLayer(Function):
             # print(gradoutput)
             gradinput1 = torch.FloatTensor().resize_(input1.size()).zero_()
             gradinput2 = torch.FloatTensor().resize_(input2.size()).zero_()
-            err = my_lib.minDepthFlowProjectionLayer_cpu_backward(input1, input2,
-                                                               count, output,
-                                                               gradoutput, gradinput1,gradinput2)
+            require_cuda_kernels(input1, "minDepthFlowProjectionLayer")
             # print(err)
             if err != 0:
                 print(err)

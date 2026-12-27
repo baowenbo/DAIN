@@ -147,7 +147,7 @@ def train():
             X1 = Variable(X1_half, requires_grad= False)
             y  = Variable(y_half,requires_grad= False)
 
-            diffs, offsets,filters,occlusions = model(torch.stack((X0,y,X1),dim = 0))
+            diffs, offsets,filters,occlusions = model(torch.stack((X0,y,X1),dim = 1))
 
             pixel_loss, offset_loss, sym_loss = part_loss(diffs,offsets,occlusions, [X0,X1],epsilon=args.epsilon)
 
@@ -196,7 +196,7 @@ def train():
                 X1 = X1.cuda() if args.use_cuda else X1
                 y = y.cuda() if args.use_cuda else y
 
-                diffs, offsets,filters,occlusions = model(torch.stack((X0,y,X1),dim = 0))
+                diffs, offsets,filters,occlusions = model(torch.stack((X0,y,X1),dim = 1))
 
                 pixel_loss, offset_loss,sym_loss = part_loss(diffs, offsets, occlusions, [X0,X1],epsilon=args.epsilon)
 

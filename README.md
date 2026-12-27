@@ -178,7 +178,7 @@ We are good to go by:
 
 The interpolated results are under `MiddleBurySet/other-result-author/[random number]/`, where the `random number` is used to distinguish different runnings.
 
-`demo_MiddleBury.py` prints interpolation error (IE), PSNR, and SSIM against the Middlebury ground-truth middle frame. IE is the mean absolute RGB error used by the Middlebury interpolation benchmark; papers also call this NIE. SSIM is computed with `skimage.metrics.structural_similarity`. 
+`demo_MiddleBury.py` evaluates the Middlebury **OTHER** set and prints interpolation error (IE), PSNR, and SSIM against the ground-truth middle frame. IE is the mean absolute RGB error used by the Middlebury interpolation benchmark; papers also call this NIE. SSIM is computed with `skimage.metrics.structural_similarity`. In the CVPR 2019 paper, Table 1 / Table 4 report OTHER-set IE around 2.04. The EVALUATION set is a different split; Table 3 reports DAIN average IE 4.86 there. An OTHER-set demo average near 4.5 usually means the wrong weights, a different subset, or a failed interpolation, not the published OTHER-set number.
 
 ### Downloading Results
 Our DAIN model achieves the state-of-the-art performance on the UCF101, Vimeo90K, and Middlebury ([*eval*](https://vision.middlebury.edu/flow/eval/results/results-n1.php) and *other*).
@@ -238,6 +238,8 @@ The optimized models will be saved to the `model_weights/[random number]` direct
 A custom dataset can reuse the Vimeo90K layout: each sample is a folder with `im1.png`, `im2.png`, and `im3.png`, listed in `tri_trainlist.txt` and `tri_testlist.txt`. The loader currently crops `256x448` patches, so HD frames should be cropped or resized to at least that size before training. Grayscale frames are converted to RGB by `dain_io.imread`.
 
 The PWC-Net warp grid used to be limited to batch size 3 and `1024x2048`. The warp now grows that cached grid when a larger batch or padded frame is used.
+
+The training and demo scripts now pass frames as `(batch, frames, C, H, W)`, so `nn.DataParallel` can split the batch dimension. The networks still accept the legacy `(frames, batch, C, H, W)` layout when the batch size is not equal to the frame count. The custom `my_package` layers only ship CUDA kernels; CPU tensors raise a clear error instead of calling missing `*_cpu_forward` symbols.
 
 Replace the pre-trained `model_weights/best.pth` model with the newly trained `model_weights/[random number]/best.pth` model.
 Then test the new model by executing: 

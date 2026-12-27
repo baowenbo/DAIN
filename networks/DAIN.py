@@ -83,9 +83,11 @@ class DAIN(torch.nn.Module):
         """
         Parameters
         ----------
-        input: shape (3, batch, 3, width, height)
+        input: shape (batch, 3, 3, height, width) or legacy (3, batch, 3, height, width)
         -----------
         """
+        from .frame_input import unpack_frame_tensors
+
         losses = []
         offsets= []
         filters = []
@@ -101,11 +103,9 @@ class DAIN(torch.nn.Module):
             STEP 1: sequeeze the input 
         '''
         if self.training == True:
-            assert input.size(0) == 3
-            input_0,input_1,input_2 = torch.squeeze(input,dim=0)
+            input_0,input_1,input_2 = unpack_frame_tensors(input, 3)
         else:
-            assert input.size(0) ==2
-            input_0,input_2 = torch.squeeze(input,dim=0)
+            input_0,input_2 = unpack_frame_tensors(input, 2)
 
 
         #prepare the input data of current scale
