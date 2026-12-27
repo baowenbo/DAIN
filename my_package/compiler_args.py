@@ -1,41 +1,83 @@
 # References: https://developer.nvidia.com/cuda-gpus
-nvcc_args = [
-    # Tesla: K80, K80
-    '-gencode', 'arch=compute_37,code=sm_37',
-
-    # Maxwell
-    '-gencode', 'arch=compute_50,code=sm_50',
-    '-gencode', 'arch=compute_52,code=sm_52',
-
-    # Pascal
-    '-gencode', 'arch=compute_60,code=sm_60',
-    '-gencode', 'arch=compute_61,code=sm_61',
-
-    # Volta
-    '-gencode', 'arch=compute_70,code=sm_70',
-
-    # Turing
-    '-gencode', 'arch=compute_75,code=sm_75',
-
-    '-w'  # Ignore compiler warnings.
+_CANDIDATE_ARCHES = [
+    '37',  # Tesla K80
+    '50', '52',  # Maxwell
+    '60', '61',  # Pascal
+    '70',  # Volta
+    '75',  # Turing
+    '80', '86',  # Ampere
+    '89',  # Ada
+    '90',  # Hopper
 ]
+_FALLBACK_ARCHES = ['37', '50', '52', '60', '61', '70', '75']
 
 
-def _append_local_gpu_arch(args):
-    """Add the current GPU arch so newer cards can compile even if unlisted."""
+def _torch_version():
     try:
         import torch
-        if not torch.cuda.is_available():
-            return
-        major, minor = torch.cuda.get_device_capability(0)
-        arch = '{}{}'.format(major, minor)
-        flag = 'arch=compute_{},code=sm_{}'.format(arch, arch)
-        if flag not in args:
-            args.extend(['-gencode', flag])
+        parts = torch.__version__.split('+')[0].split('.')
+        return int(parts[0]), int(parts[1])
     except Exception:
-        return
+        return 1, 0
 
 
-_append_local_gpu_arch(nvcc_args)
+def _cxx_std():
+    """Match the C++ standard required by the installed PyTorch headers."""
+    major, minor = _torch_version()
+    if (major, minor) >= (2, 1):
+        return 'c++17'
+    if (major, minor) >= (1, 5):
+        return 'c++14'
+    return 'c++11'
 
-cxx_args = ['-std=c++11', '-w']
+
+def _nvcc_supported_arches():
+    try:
+        import os
+        import subprocess
+        nvcc = 'nvcc'
+        cuda_home = os.environ.get('CUDA_HOME') or os.environ.get('CUDA_PATH')
+        if cuda_home:
+            candidate = os.path.join(cuda_home, 'bin', 'nvcc')
+            if os.path.exists(candidate):
+                nvcc = candidate
+        output = subprocess.check_output(
+            [nvcc, '--list-gpu-code'],
+            stderr=subprocess.STDOUT,
+            universal_newlines=True,
+        )
+        supported = set()
+        for line in output.splitlines():
+            token = line.strip()
+            if token.startswith('sm_'):
+                supported.add(token[3:])
+        return supported
+    except Exception:
+        return None
+
+
+def _gencode_args():
+    supported = _nvcc_supported_arches()
+    arches = []
+    candidates = _CANDIDATE_ARCHES if supported is not None else _FALLBACK_ARCHES
+    for arch in candidates:
+        if supported is None or arch in supported:
+            arches.append(arch)
+    try:
+        import torch
+        if torch.cuda.is_available():
+            major, minor = torch.cuda.get_device_capability(0)
+            local = '{}{}'.format(major, minor)
+            if local not in arches and (supported is None or local in supported):
+                arches.append(local)
+    except Exception:
+        pass
+    args = []
+    for arch in arches:
+        args.extend(['-gencode', 'arch=compute_{0},code=sm_{0}'.format(arch)])
+    args.append('-w')
+    return args
+
+
+nvcc_args = _gencode_args()
+cxx_args = ['-std={}'.format(_cxx_std()), '-w']
