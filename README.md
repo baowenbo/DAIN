@@ -113,15 +113,19 @@ If you find the code and datasets useful in your research, please cite:
 The original research environment is still the reference setup. Newer PyTorch / CUDA stacks may need extra compiler flags, but the Python utilities in this branch no longer depend on removed APIs such as `scipy.misc.imread`.
 
 ### Installation
+This repository is the DAIN research code. It is not DAIN-App.
+
 Download repository:
 
     $ git clone https://github.com/baowenbo/DAIN.git
     $ cd DAIN
     $ pip install -r requirements.txt
 
+You also need a CUDA toolkit whose `nvcc` matches the PyTorch CUDA build, plus a working NVIDIA driver. If compilation cannot find CUDA, set `CUDA_HOME`, for example `export CUDA_HOME=/usr/local/cuda`.
+
 Before building Pytorch extensions, be sure you have `pytorch >= 1.0.0` in the **current** Python environment:
     
-    $ python -c "import torch; print(torch.__version__)"
+    $ python -c "import torch; print(torch.__version__, torch.version.cuda)"
     
 Generate our PyTorch extensions. The build scripts use the active `python`, and no longer require a conda env named `pytorch1.0.0`:
     
@@ -134,6 +138,8 @@ Generate the Correlation package required by [PWCNet](https://github.com/NVlabs/
     $ ./build.sh
     $ cd ../../
 
+If demo or training later reports `No module named 'filterinterpolation_cuda'` or another `*_cuda` module, the extension build did not finish. Re-run both `build.sh` scripts in the same Python environment that will run the demo.
+
 
 ### Testing Pre-trained Models
 Make model weights dir and Middlebury dataset dir:
@@ -142,7 +148,7 @@ Make model weights dir and Middlebury dataset dir:
     $ mkdir model_weights
     $ mkdir MiddleBurySet
     
-Download pretrained models. The original UC Merced URLs are no longer available. Use the helper script, which fetches `best.pth` from the author's Google Drive and falls back to a HuggingFace mirror if Drive is unreachable:
+Download pretrained models. The original UC Merced URLs are no longer available. Use the helper script, which fetches `best.pth` from the author's Google Drive and falls back to a HuggingFace mirror if Drive is unreachable. The script also checks SHA256 hashes and the official file sizes, because a truncated or HTML error download can make Middlebury results look black. A wrong-size file is replaced. If `model_weights/best.pth` has the official size but a different hash, the script leaves that file in place and exits with an error instead of reporting the weights as ready:
 
     $ bash download_pretrained.sh
 

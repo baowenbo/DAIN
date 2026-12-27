@@ -27,6 +27,10 @@ if not os.path.exists(model_path):
     print("**** We couldn't load any trained weights ***********************")
     print("*****************************************************************")
     exit(1)
+if os.path.getsize(model_path) < 90 * 1024 * 1024:
+    raise RuntimeError(
+        "Pretrained weights at {} look incomplete. Re-run: bash download_pretrained.sh".format(model_path)
+    )
 
 map_location = None if args.use_cuda and torch.cuda.is_available() else 'cpu'
 pretrained_dict = torch.load(model_path, map_location=map_location)
