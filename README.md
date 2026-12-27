@@ -148,7 +148,7 @@ Make model weights dir and Middlebury dataset dir:
     $ mkdir model_weights
     $ mkdir MiddleBurySet
     
-Download pretrained models. The original UC Merced URLs are no longer available. Use the helper script, which fetches `best.pth` from the author's Google Drive and falls back to a HuggingFace mirror if Drive is unreachable. The script also checks SHA256 hashes, because a truncated or HTML error download can make Middlebury results look black:
+Download pretrained models. The original UC Merced URLs are no longer available. Use the helper script, which fetches `best.pth` from the author's Google Drive and falls back to a HuggingFace mirror if Drive is unreachable. The script also checks SHA256 hashes, because a truncated or HTML error download can make Middlebury results look black. If `model_weights/best.pth` is already a complete custom checkpoint, the script leaves that file in place:
 
     $ bash download_pretrained.sh
 

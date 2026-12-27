@@ -13,7 +13,9 @@ CORRELATION_BUILD_HINT = (
 def import_cuda_extension(module_name, hint):
     try:
         return __import__(module_name)
-    except ImportError as exc:
-        raise ImportError(
-            "No module named '{0}'. {1}".format(module_name, hint)
-        ) from exc
+    except ModuleNotFoundError as exc:
+        if exc.name == module_name:
+            raise ModuleNotFoundError(
+                "No module named '{0}'. {1}".format(module_name, hint)
+            ) from exc
+        raise

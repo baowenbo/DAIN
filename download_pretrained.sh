@@ -52,33 +52,50 @@ fetch() {
   fi
 }
 
+file_size() {
+  wc -c < "$1" | tr -d ' '
+}
+
 download() {
   local dest="$1"
   local expected="$2"
-  shift 2
+  local min_bytes="$3"
+  shift 3
   mkdir -p "$(dirname "$dest")"
-  if [[ -f "$dest" ]] && verify_checksum "$dest" "$expected"; then
-    echo "Already exists: $dest"
-    return
+  if [[ -f "$dest" ]]; then
+    if verify_checksum "$dest" "$expected"; then
+      echo "Already exists: $dest"
+      return
+    fi
+    local size
+    size="$(file_size "$dest")"
+    if [[ "$size" -ge "$min_bytes" ]]; then
+      echo "Keeping existing $dest because it does not match the official pretrained checksum." >&2
+      echo "Move it aside and re-run this script if you want the official weights." >&2
+      return
+    fi
+    echo "Existing $dest looks incomplete; downloading a replacement." >&2
   fi
-  rm -f "$dest"
+  local tmp="${dest}.download"
   local url
+  rm -f "$tmp"
   for url in "$@"; do
     echo "Downloading $dest"
     echo "  from $url"
-    if fetch "$url" "$dest" && verify_checksum "$dest" "$expected"; then
+    if fetch "$url" "$tmp" && verify_checksum "$tmp" "$expected"; then
+      mv "$tmp" "$dest"
       return
     fi
     echo "Download failed: $url" >&2
-    rm -f "$dest"
+    rm -f "$tmp"
   done
   echo "Unable to download $dest" >&2
   exit 1
 }
 
-download "$ROOT/model_weights/best.pth" "$BEST_PTH_SHA256" "$BEST_PTH_URL" "$BEST_PTH_FALLBACK_URL"
-download "$ROOT/MegaDepth/checkpoints/test_local/best_generalization_net_G.pth" "$MEGADEPTH_SHA256" "$MEGADEPTH_URL"
-download "$ROOT/PWCNet/pwc_net.pth.tar" "$PWCNET_SHA256" "$PWCNET_URL"
+download "$ROOT/model_weights/best.pth" "$BEST_PTH_SHA256" $((90 * 1024 * 1024)) "$BEST_PTH_URL" "$BEST_PTH_FALLBACK_URL"
+download "$ROOT/MegaDepth/checkpoints/test_local/best_generalization_net_G.pth" "$MEGADEPTH_SHA256" $((15 * 1024 * 1024)) "$MEGADEPTH_URL"
+download "$ROOT/PWCNet/pwc_net.pth.tar" "$PWCNET_SHA256" $((30 * 1024 * 1024)) "$PWCNET_URL"
 
 echo "Pretrained weights are ready."
 echo "  $ROOT/model_weights/best.pth"
