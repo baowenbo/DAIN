@@ -71,6 +71,10 @@ parser.add_argument('--start_frame', type = int, default = 1, help='first frame 
 parser.add_argument('--end_frame', type = int, default = 100, help='last frame number to process')
 parser.add_argument('--frame_input_dir', type = str, default = '/content/DAIN/input_frames', help='frame input directory')
 parser.add_argument('--frame_output_dir', type = str, default = '/content/DAIN/output_frames', help='frame output directory')
+parser.add_argument('--tile_size', type=int, default=0,
+                    help='maximum tile core width and height for reduced GPU memory; 0 uses the whole frame')
+parser.add_argument('--cudnn_benchmark', action='store_true',
+                    help='enable cuDNN autotuning for Colab inference; it can use more GPU memory')
 parser.add_argument('--scene_threshold', type=float, default=0.0,
                     help='mean absolute RGB difference that marks a scene cut; 0 disables scene splitting')
 parser.add_argument('--seamless', action='store_true',

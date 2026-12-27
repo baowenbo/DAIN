@@ -214,6 +214,8 @@ Have fun and enjoy yourself!
 
 The Colab notebook can interpolate only a frame range with `START_FRAME` and `END_FRAME`. Frame numbers start at 1. `SCENE_SPLIT` holds the nearer source frame across a detected cut instead of interpolating between unrelated shots. The same check is available as `--scene_threshold` in `colab_interpolate.py`; `0` disables it. The threshold is measured on an 8-bit scale, including 16-bit PNG input. `SEAMLESS` still interpolates the wraparound pair from the last frame back to the first frame. `FRAME_MIXER=claymation` is for animation that holds each drawing for two frames: at 2x it detects those near-duplicate frames and interpolates across the hold so the motion does not pause and then jump. Use `--mixer claymation` for 2× interpolation. The mixer treats near-2× ratios such as 23.976→48 and 29.97→60 as exactly one midpoint per frame pair.
 
+For a CUDA out-of-memory error in Colab, set `TILE_SIZE` to 768 (CLI: `--tile_size 768`) and reduce it further if necessary. Each tile uses surrounding pixels for context, but motion across tile boundaries can differ from whole-frame interpolation. The default is whole-frame inference with cuDNN autotuning disabled to limit workspace memory. Pass `--cudnn_benchmark` to opt into autotuning.
+
 MegaDepth predicts log-depth. DAIN converts it to inverse depth with `1e-6 + 1 / exp(log_depth)` before `DepthFlowProjectionModule`, so the projection layer receives positive depth weights. Optical flow comes from `flownets`; log-depth comes from `depthNet`.
 
 The residual rectify blocks use `3x3` convolutions. Figure 4(b) in the paper drawing a `7x7` kernel is a figure error.
