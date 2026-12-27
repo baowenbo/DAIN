@@ -241,7 +241,7 @@ A custom dataset can reuse the Vimeo90K layout: each sample is a folder with `im
 
 The PWC-Net warp grid used to be limited to batch size 3 and `1024x2048`. The warp now grows that cached grid when a larger batch or padded frame is used.
 
-The training and demo scripts now pass frames as `(batch, frames, C, H, W)`, so `nn.DataParallel` can split the batch dimension. The networks still accept the legacy `(frames, batch, C, H, W)` layout when the batch size is not equal to the frame count. The custom `my_package` layers only ship CUDA kernels; CPU tensors raise a clear error instead of calling missing `*_cpu_forward` symbols.
+The training and demo scripts now pass frames as `(batch, frames, C, H, W)`, so `nn.DataParallel` can split the batch dimension. The networks still accept the legacy `(frames, batch, C, H, W)` layout when the batch size is not equal to the frame count. Unpacked frames are copied into dense storage before the CUDA layers run. On recent PyTorch, a batch-size-1 slice can still look contiguous while keeping the stacked-frame stride, and the CUDA kernels then skip the write and return nearly black frames. The custom `my_package` layers only ship CUDA kernels; CPU tensors raise a clear error instead of calling missing `*_cpu_forward` symbols.
 
 Replace the pre-trained `model_weights/best.pth` model with the newly trained `model_weights/[random number]/best.pth` model.
 Then test the new model by executing: 
