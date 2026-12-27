@@ -58,7 +58,7 @@ class FlowProjectionLayer(Function):
         # gradinput2 = input2.new().zero_()
         # gradinput1 = torch.zeros(self.input1.size())
 
-        input1, count, output = ctx.saved_tensors
+        input1, count = ctx.saved_tensors
 
         if input1.is_cuda:
             # print("CUDA backward")

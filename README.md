@@ -64,24 +64,24 @@ https://drive.google.com/open?id=1CgCLmVC_WTVTAcA_IdWbLqR8MS18zHoa
 -->
 
 <p float="middle">
-<img src="https://drive.google.com/uc?export=view&id=1YWAyAJ3T48fMFv2K8j8wIVcmQm39cRof" width="200"/>
-<img src="https://drive.google.com/uc?export=view&id=1CgCLmVC_WTVTAcA_IdWbLqR8MS18zHoa" width="200"/>
-<img src="https://drive.google.com/uc?export=view&id=1pWHtyBSZsOTC7NTVdHTrv1W-dxa95BLo" width="200"/>
-<img src="https://drive.google.com/uc?export=view&id=170vdxANGoNKO5_8MYOuiDvoIXzucv7HW" width="200"/>
+<img src="docs/teaser/DogDance.jpg" width="200"/>
+<img src="docs/teaser/Walking.jpg" width="200"/>
+<img src="docs/teaser/MiniCooper.jpg" width="200"/>
+<img src="docs/teaser/Beanbags.jpg" width="200"/>
 </p>
 
 <p float="middle">
-<img src="https://drive.google.com/uc?export=view&id=1sJLwdQdL6JYXSQo_Bev0aQMleWacxCsN" width="200"/>
-<img src="https://drive.google.com/uc?export=view&id=1jGj3UdGppoJO02Of8ZaNXqDH4fnXuQ8O" width="200"/>
-<img src="https://drive.google.com/uc?export=view&id=1v57RMm9x5vM36mCgPy5hresXDZWtw3Vs" width="200"/>
-<img src="https://drive.google.com/uc?export=view&id=1LMwSU0PrG4_GaDjWRI2v9hvWpYwzRKca" width="200"/>
+<img src="docs/teaser/Grove2.jpg" width="200"/>
+<img src="docs/teaser/Grove3.jpg" width="200"/>
+<img src="docs/teaser/Urban2.jpg" width="200"/>
+<img src="docs/teaser/Urban3.jpg" width="200"/>
 </p>
 
 <p float="middle">
-<img src="https://drive.google.com/uc?export=view&id=1piPnEexuHaiAr4ZzWSAxGi1u1Xo_6vPp" width="200"/>
-<img src="https://drive.google.com/uc?export=view&id=1korbXsGpSgJn7THBHkLRVrJMtCt5YZPB" width="200"/>
-<img src="https://drive.google.com/uc?export=view&id=1_4kVlhvrmCv54aXi7vZMk3-FtRQF7s0s" width="200"/>
-<img src="https://drive.google.com/uc?export=view&id=14n7xvb9hjTKqfcr7ZpEFyfMvx6E8NhD_" width="200"/>
+<img src="docs/teaser/Venus.jpg" width="200"/>
+<img src="docs/teaser/RubberWhale.jpg" width="200"/>
+<img src="docs/teaser/Hydrangea.jpg" width="200"/>
+<img src="docs/teaser/Dimentrodon.jpg" width="200"/>
 </p>
 
 ### Citation
@@ -107,20 +107,24 @@ If you find the code and datasets useful in your research, please cite:
 - Cuda & Cudnn (We test with Cuda = 9.0 and Cudnn = 7.0)
 - PyTorch (The customized depth-aware flow projection and other layers require ATen API in PyTorch = 1.0.0)
 - GCC (Compiling PyTorch 1.0.0 extension files (.c/.cu) requires gcc = 4.9.1 and nvcc = 9.0 compilers)
-- NVIDIA GPU (We use Titan X (Pascal) with compute = 6.1, but we support compute_50/52/60/61 devices, should you have devices with higher compute capability, please revise [this](https://github.com/baowenbo/DAIN/blob/master/my_package/DepthFlowProjection/setup.py))
+- NVIDIA GPU (We use Titan X (Pascal) with compute = 6.1. `my_package/compiler_args.py` also emits Volta/Turing arches and the current GPU arch when CUDA is available.)
+- Python packages listed in `requirements.txt`
+
+The original research environment is still the reference setup. Newer PyTorch / CUDA stacks may need extra compiler flags, but the Python utilities in this branch no longer depend on removed APIs such as `scipy.misc.imread`.
 
 ### Installation
 Download repository:
 
     $ git clone https://github.com/baowenbo/DAIN.git
+    $ cd DAIN
+    $ pip install -r requirements.txt
 
-Before building Pytorch extensions, be sure you have `pytorch >= 1.0.0`:
+Before building Pytorch extensions, be sure you have `pytorch >= 1.0.0` in the **current** Python environment:
     
     $ python -c "import torch; print(torch.__version__)"
     
-Generate our PyTorch extensions:
+Generate our PyTorch extensions. The build scripts use the active `python`, and no longer require a conda env named `pytorch1.0.0`:
     
-    $ cd DAIN
     $ cd my_package 
     $ ./build.sh
 
@@ -128,6 +132,7 @@ Generate the Correlation package required by [PWCNet](https://github.com/NVlabs/
     
     $ cd ../PWCNet/correlation_package_pytorch1_0
     $ ./build.sh
+    $ cd ../../
 
 
 ### Testing Pre-trained Models
@@ -137,27 +142,29 @@ Make model weights dir and Middlebury dataset dir:
     $ mkdir model_weights
     $ mkdir MiddleBurySet
     
-Download pretrained models, 
+Download pretrained models. The original UC Merced URLs are no longer available. Use the helper script, which fetches `best.pth` from the author's Google Drive and falls back to a HuggingFace mirror if Drive is unreachable:
 
-    $ cd model_weights
-    $ wget http://vllab1.ucmerced.edu/~wenbobao/DAIN/best.pth
-    
+    $ bash download_pretrained.sh
+
+`best.pth` can also be downloaded manually:
+
+    $ mkdir -p model_weights
+    $ wget -O model_weights/best.pth "https://drive.google.com/uc?export=download&id=1HNbL8oMF3LUn-RHpZYKgTUFQy9EGXkH2"
+    $ wget -O model_weights/best.pth "https://huggingface.co/Anthonyg5005/DAIN-backup/resolve/main/checkpoints/best.pth"
+
 and Middlebury dataset:
     
-    $ cd ../MiddleBurySet
-    $ wget http://vision.middlebury.edu/flow/data/comp/zip/other-color-allframes.zip
+    $ cd MiddleBurySet
+    $ wget https://vision.middlebury.edu/flow/data/comp/zip/other-color-allframes.zip
     $ unzip other-color-allframes.zip
-    $ wget http://vision.middlebury.edu/flow/data/comp/zip/other-gt-interp.zip
+    $ wget https://vision.middlebury.edu/flow/data/comp/zip/other-gt-interp.zip
     $ unzip other-gt-interp.zip
     $ cd ..
 
-preinstallations:
+If the CUDA extensions are not built yet:
 
-    $ cd PWCNet/correlation_package_pytorch1_0
-    $ sh build.sh
-    $ cd ../my_package
-    $ sh build.sh
-    $ cd ..
+    $ cd my_package && sh build.sh && cd ..
+    $ cd PWCNet/correlation_package_pytorch1_0 && sh build.sh && cd ../..
 
 We are good to go by:
 
@@ -169,10 +176,7 @@ The interpolated results are under `MiddleBurySet/other-result-author/[random nu
 Our DAIN model achieves the state-of-the-art performance on the UCF101, Vimeo90K, and Middlebury ([*eval*](http://vision.middlebury.edu/flow/eval/results/results-n1.php) and *other*).
 Download our interpolated results with:
     
-    $ wget http://vllab1.ucmerced.edu/~wenbobao/DAIN/UCF101_DAIN.zip
-    $ wget http://vllab1.ucmerced.edu/~wenbobao/DAIN/Vimeo90K_interp_DAIN.zip
-    $ wget http://vllab1.ucmerced.edu/~wenbobao/DAIN/Middlebury_eval_DAIN.zip
-    $ wget http://vllab1.ucmerced.edu/~wenbobao/DAIN/Middlebury_other_DAIN.zip
+The original result archives were hosted on `vllab1.ucmerced.edu`, which is no longer available. Re-run the demo scripts to regenerate Middlebury interpolations.
     
     
 ### Slow-motion Generation
@@ -206,13 +210,11 @@ Download the Vimeo90K triplet dataset for video frame interpolation task, also s
     $ unzip vimeo_triplet.zip
     $ rm vimeo_triplet.zip
 
-Download the pretrained MegaDepth and PWCNet models
+Download the pretrained MegaDepth and PWCNet models. `download_pretrained.sh` fetches these as well. Manual download:
     
-    $ cd MegaDepth/checkpoints/test_local
-    $ wget http://vllab1.ucmerced.edu/~wenbobao/DAIN/best_generalization_net_G.pth
-    $ cd ../../../PWCNet
-    $ wget http://vllab1.ucmerced.edu/~wenbobao/DAIN/pwc_net.pth.tar
-    $ cd  ..
+    $ mkdir -p MegaDepth/checkpoints/test_local
+    $ wget -O MegaDepth/checkpoints/test_local/best_generalization_net_G.pth https://huggingface.co/Anthonyg5005/DAIN-backup/resolve/main/checkpoints/best_generalization_net_G.pth
+    $ wget -O PWCNet/pwc_net.pth.tar https://huggingface.co/Anthonyg5005/DAIN-backup/resolve/main/checkpoints/pwc_net.pth.tar
     
 Run the training script:
 

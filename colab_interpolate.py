@@ -6,7 +6,7 @@ import numpy as np
 import numpy
 import networks
 from my_args import args
-from imageio import imread, imsave
+from dain_io import imread, imsave
 from AverageMeter import  *
 import shutil
 import datetime
@@ -28,10 +28,8 @@ if not os.path.exists(model_path):
     print("*****************************************************************")
     exit(1)
 
-if args.use_cuda:
-    pretrained_dict = torch.load(model_path)
-else:
-    pretrained_dict = torch.load(model_path, map_location=lambda storage, loc: storage)
+map_location = None if args.use_cuda and torch.cuda.is_available() else 'cpu'
+pretrained_dict = torch.load(model_path, map_location=map_location)
 
 model_dict = model.state_dict()
 # 1. filter out unnecessary keys
@@ -47,9 +45,21 @@ model = model.eval() # deploy mode
 
 frames_dir = args.frame_input_dir
 output_dir = args.frame_output_dir
+os.makedirs(output_dir, exist_ok=True)
+
+if args.time_step <= 0 or args.time_step >= 1:
+    raise ValueError(
+        "time_step must be in (0, 1) for interpolation, got {}. "
+        "Use 0.5 for 2x, 0.25 for 4x, and so on.".format(args.time_step)
+    )
 
 timestep = args.time_step
 time_offsets = [kk * timestep for kk in range(1, int(1.0 / timestep))]
+if not time_offsets:
+    raise ValueError(
+        "time_step {} generates 0 intermediate frames. "
+        "Use 0.5 or a smaller value so at least one frame is interpolated.".format(timestep)
+    )
 
 input_frame = args.start_frame - 1
 loop_timer = AverageMeter()
@@ -68,6 +78,11 @@ while input_frame < final_frame - 1:
 
     filename_frame_1 = os.path.join(frames_dir, f'{input_frame:0>5d}.png')
     filename_frame_2 = os.path.join(frames_dir, f'{input_frame+1:0>5d}.png')
+
+    if not os.path.exists(filename_frame_1) or not os.path.exists(filename_frame_2):
+        raise FileNotFoundError(
+            "Missing input frames: {} or {}".format(filename_frame_1, filename_frame_2)
+        )
 
     X0 = torch.from_numpy(np.transpose(imread(filename_frame_1), (2,0,1)).astype("float32") / 255.0).type(args.dtype)
     X1 = torch.from_numpy(np.transpose(imread(filename_frame_2), (2,0,1)).astype("float32") / 255.0).type(args.dtype)

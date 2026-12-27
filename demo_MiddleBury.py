@@ -10,7 +10,7 @@ import numpy
 import networks
 from my_args import  args
 
-from scipy.misc import imread, imsave
+from dain_io import imread, imsave
 from AverageMeter import  *
 
 torch.backends.cudnn.benchmark = True # to speed up the
@@ -36,12 +36,8 @@ if args.use_cuda:
 args.SAVED_MODEL = './model_weights/best.pth'
 if os.path.exists(args.SAVED_MODEL):
     print("The testing model weight is: " + args.SAVED_MODEL)
-    if not args.use_cuda:
-        pretrained_dict = torch.load(args.SAVED_MODEL, map_location=lambda storage, loc: storage)
-        # model.load_state_dict(torch.load(args.SAVED_MODEL, map_location=lambda storage, loc: storage))
-    else:
-        pretrained_dict = torch.load(args.SAVED_MODEL)
-        # model.load_state_dict(torch.load(args.SAVED_MODEL))
+    map_location = None if args.use_cuda and torch.cuda.is_available() else 'cpu'
+    pretrained_dict = torch.load(args.SAVED_MODEL, map_location=map_location)
 
     model_dict = model.state_dict()
     # 1. filter out unnecessary keys
@@ -53,9 +49,9 @@ if os.path.exists(args.SAVED_MODEL):
     # 4. release the pretrained dict for saving memory
     pretrained_dict = []
 else:
-    print("*****************************************************************")
-    print("**** We don't load any trained weights **************************")
-    print("*****************************************************************")
+    raise FileNotFoundError(
+        "Missing pretrained weights at {}. Run: bash download_pretrained.sh".format(args.SAVED_MODEL)
+    )
 
 model = model.eval() # deploy mode
 

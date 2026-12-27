@@ -32,12 +32,8 @@ def train():
         # args.SAVED_MODEL ='../model_weights/'+ args.SAVED_MODEL + "/best" + ".pth"
         args.SAVED_MODEL ='./model_weights/best.pth'
         print("Fine tuning on " +  args.SAVED_MODEL)
-        if not  args.use_cuda:
-            pretrained_dict = torch.load(args.SAVED_MODEL, map_location=lambda storage, loc: storage)
-            # model.load_state_dict(torch.load(args.SAVED_MODEL, map_location=lambda storage, loc: storage))
-        else:
-            pretrained_dict = torch.load(args.SAVED_MODEL)
-            # model.load_state_dict(torch.load(args.SAVED_MODEL))
+        map_location = None if args.use_cuda and torch.cuda.is_available() else 'cpu'
+        pretrained_dict = torch.load(args.SAVED_MODEL, map_location=map_location)
         #print([k for k,v in      pretrained_dict.items()])
 
         model_dict = model.state_dict()
