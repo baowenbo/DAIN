@@ -76,8 +76,19 @@ def _find_header(roots, relative_path):
     return None
 
 
+def _host_compiler():
+    return (
+        os.environ.get('CUDAHOSTCXX')
+        or os.environ.get('CXX')
+        or os.environ.get('CC')
+        or shutil.which('c++')
+        or shutil.which('g++')
+        or shutil.which('gcc')
+    )
+
+
 def _gcc_major():
-    compiler = os.environ.get('CXX') or os.environ.get('CC') or shutil.which('c++') or shutil.which('g++') or shutil.which('gcc')
+    compiler = _host_compiler()
     if not compiler:
         return None, None
     output = ''
@@ -117,8 +128,12 @@ def _probe_nvcc(nvcc):
         output = tempfile.NamedTemporaryFile('wb', suffix='.o', delete=False)
         output_path = output.name
         output.close()
+        command = [nvcc, '-c', source_path, '-o', output_path]
+        host_compiler = os.environ.get('CUDAHOSTCXX') or os.environ.get('CXX')
+        if host_compiler:
+            command[1:1] = ['-ccbin', host_compiler]
         result = subprocess.run(
-            [nvcc, '-c', source_path, '-o', output_path],
+            command,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             universal_newlines=True,
@@ -132,12 +147,60 @@ def _probe_nvcc(nvcc):
                 os.remove(path)
 
 
-def _torch_cuda_headers():
+def _torch_include_roots():
     import torch
-    include = os.path.join(os.path.dirname(torch.__file__), 'include')
-    context = os.path.join(include, 'ATen', 'cuda', 'CUDAContext.h')
-    macros = os.path.join(include, 'c10', 'cuda', 'impl', 'cuda_cmake_macros.h')
-    return include, os.path.isfile(context), os.path.isfile(macros)
+    roots = []
+    try:
+        from torch.utils.cpp_extension import include_paths
+        try:
+            roots.extend(include_paths(cuda=True))
+        except TypeError:
+            roots.extend(include_paths(True))
+    except Exception:
+        pass
+    torch_dir = os.path.dirname(torch.__file__)
+    roots.extend([
+        os.path.join(torch_dir, 'include'),
+        os.path.join(torch_dir, 'lib', 'include'),
+    ])
+    unique = []
+    seen = set()
+    for root in roots:
+        if root and root not in seen:
+            seen.add(root)
+            unique.append(root)
+    return unique
+
+
+def _read_text(path):
+    with open(path, 'r', errors='replace') as handle:
+        return handle.read()
+
+
+def _torch_cuda_headers():
+    roots = _torch_include_roots()
+    context = _find_header(roots, os.path.join('ATen', 'cuda', 'CUDAContext.h'))
+    macros_header = _find_header(roots, os.path.join('c10', 'cuda', 'CUDAMacros.h'))
+    generated = _find_header(roots, os.path.join('c10', 'cuda', 'impl', 'cuda_cmake_macros.h'))
+    needs_generated = False
+    for path in (context, macros_header):
+        if path and 'cuda_cmake_macros.h' in _read_text(path):
+            needs_generated = True
+            break
+    return roots, context, generated, needs_generated
+
+
+def _print_incomplete_headers(runtime_header):
+    print('The CUDA toolkit headers used by nvcc are incomplete.', file=sys.stderr)
+    if runtime_header:
+        print('Found {} but not crt/host_defines.h.'.format(runtime_header), file=sys.stderr)
+    print(
+        'CUDA 10.1 and later expect $CUDA_HOME/include/crt/host_defines.h. '
+        'Reinstall the CUDA development headers for this toolkit. '
+        'Copying host_defines.h into a new crt/ directory makes the include recurse '
+        'and does not fix the build.',
+        file=sys.stderr,
+    )
 
 
 def main():
@@ -170,43 +233,39 @@ def main():
     runtime_header = _find_header(roots, 'cuda_runtime_api.h')
     runtime_needs_crt = False
     if runtime_header:
-        with open(runtime_header, 'r', errors='replace') as handle:
-            runtime_needs_crt = 'crt/host_defines.h' in handle.read()
+        runtime_needs_crt = 'crt/host_defines.h' in _read_text(runtime_header)
     if host_defines:
         print('CUDA headers {}'.format(os.path.dirname(os.path.dirname(host_defines))))
     elif runtime_needs_crt:
-        print('The CUDA toolkit headers used by nvcc are incomplete.', file=sys.stderr)
-        print('Found {} but not crt/host_defines.h.'.format(runtime_header), file=sys.stderr)
-        print(
-            'CUDA 10.1 and later expect $CUDA_HOME/include/crt/host_defines.h. '
-            'Reinstall the CUDA development headers for this toolkit. '
-            'Copying host_defines.h into a new crt/ directory makes the include recurse '
-            'and does not fix the build.',
-            file=sys.stderr,
-        )
+        _print_incomplete_headers(runtime_header)
         return 1
     else:
         ok, output = _probe_nvcc(nvcc)
         if not ok:
-            print('The CUDA toolkit headers used by nvcc are incomplete.', file=sys.stderr)
-            if runtime_header:
-                print('Found {} but not crt/host_defines.h.'.format(runtime_header), file=sys.stderr)
-            print(
-                'CUDA 10.1 and later expect $CUDA_HOME/include/crt/host_defines.h. '
-                'Reinstall the CUDA development headers for this toolkit. '
-                'Copying host_defines.h into a new crt/ directory makes the include recurse '
-                'and does not fix the build.',
-                file=sys.stderr,
-            )
+            if output and 'host_defines.h' in output:
+                _print_incomplete_headers(runtime_header)
+            else:
+                print('nvcc could not compile a CUDA runtime probe.', file=sys.stderr)
             if output:
                 print(output.strip(), file=sys.stderr)
             return 1
         print('nvcc can compile a CUDA runtime probe')
 
-    include, has_context, has_macros = _torch_cuda_headers()
-    if not has_context or not has_macros:
+    include_roots, context, generated, needs_generated = _torch_cuda_headers()
+    missing = []
+    if not context:
+        missing.append('ATen/cuda/CUDAContext.h')
+    if needs_generated and not generated:
+        missing.append('c10/cuda/impl/cuda_cmake_macros.h')
+    if missing:
         print(
-            'The installed PyTorch package is missing CUDA C++ headers under {}.'.format(include),
+            'The installed PyTorch package is missing CUDA C++ headers: {}.'.format(
+                ', '.join(missing)
+            ),
+            file=sys.stderr,
+        )
+        print(
+            'Looked under: {}.'.format(', '.join(include_roots) if include_roots else '(none)'),
             file=sys.stderr,
         )
         print(
