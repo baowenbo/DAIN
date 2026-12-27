@@ -2,10 +2,13 @@
 from __future__ import print_function
 
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+
+from compiler_args import nvcc_host_compiler_args
 
 
 def _version_tuple(text):
@@ -76,21 +79,9 @@ def _find_header(roots, relative_path):
     return None
 
 
-def _host_compiler():
-    return (
-        os.environ.get('CUDAHOSTCXX')
-        or os.environ.get('CXX')
-        or os.environ.get('CC')
-        or shutil.which('c++')
-        or shutil.which('g++')
-        or shutil.which('gcc')
-    )
-
-
-def _gcc_major():
-    compiler = _host_compiler()
+def _gcc_major(compiler):
     if not compiler:
-        return None, None
+        return None
     output = ''
     for args in ([compiler, '-dumpfullversion'], [compiler, '-dumpversion']):
         try:
@@ -104,9 +95,9 @@ def _gcc_major():
         except Exception:
             continue
     if not output:
-        return compiler, None
+        return None
     version = _version_tuple(output.split()[0] if output else '')
-    return compiler, (version[0] if version else None)
+    return version[0] if version else None
 
 
 def _nvcc_path(cuda_home):
@@ -117,34 +108,23 @@ def _nvcc_path(cuda_home):
     return shutil.which('nvcc')
 
 
-def _probe_nvcc(nvcc):
-    source_path = None
-    output_path = None
+def _probe_nvcc(nvcc, compiler_args):
     try:
-        source = tempfile.NamedTemporaryFile('w', suffix='.cu', delete=False)
-        source_path = source.name
-        source.write('#include <cuda_runtime.h>\nint dain_cuda_probe;\n')
-        source.close()
-        output = tempfile.NamedTemporaryFile('wb', suffix='.o', delete=False)
-        output_path = output.name
-        output.close()
-        command = [nvcc, '-c', source_path, '-o', output_path]
-        host_compiler = os.environ.get('CUDAHOSTCXX') or os.environ.get('CXX')
-        if host_compiler:
-            command[1:1] = ['-ccbin', host_compiler]
-        result = subprocess.run(
-            command,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            universal_newlines=True,
-        )
-        return result.returncode == 0, result.stdout
-    except Exception as exc:
+        with tempfile.TemporaryDirectory(prefix='dain-cuda-probe-') as directory:
+            source = os.path.join(directory, 'probe.cu')
+            output = os.path.join(directory, 'probe.o')
+            with open(source, 'w') as handle:
+                handle.write('#include <cuda_runtime.h>\nint dain_cuda_probe;\n')
+            command = [nvcc] + compiler_args + ['-c', source, '-o', output]
+            result = subprocess.run(
+                command,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                universal_newlines=True,
+            )
+            return result.returncode == 0, result.stdout
+    except OSError as exc:
         return False, str(exc)
-    finally:
-        for path in (source_path, output_path):
-            if path and os.path.exists(path):
-                os.remove(path)
 
 
 def _torch_include_roots():
@@ -233,23 +213,25 @@ def main():
     runtime_header = _find_header(roots, 'cuda_runtime_api.h')
     runtime_needs_crt = False
     if runtime_header:
-        runtime_needs_crt = 'crt/host_defines.h' in _read_text(runtime_header)
+        runtime_needs_crt = re.search(
+            r'^\s*#\s*include\s*[<"]crt/host_defines\.h[>"]',
+            _read_text(runtime_header),
+            re.MULTILINE,
+        )
     if host_defines:
         print('CUDA headers {}'.format(os.path.dirname(os.path.dirname(host_defines))))
     elif runtime_needs_crt:
         _print_incomplete_headers(runtime_header)
         return 1
-    else:
-        ok, output = _probe_nvcc(nvcc)
-        if not ok:
-            if output and 'host_defines.h' in output:
-                _print_incomplete_headers(runtime_header)
-            else:
-                print('nvcc could not compile a CUDA runtime probe.', file=sys.stderr)
-            if output:
-                print(output.strip(), file=sys.stderr)
-            return 1
-        print('nvcc can compile a CUDA runtime probe')
+
+    compiler_args = nvcc_host_compiler_args()
+    ok, output = _probe_nvcc(nvcc, compiler_args)
+    if not ok:
+        print('nvcc could not compile a CUDA runtime probe.', file=sys.stderr)
+        if output:
+            print(output.strip(), file=sys.stderr)
+        return 1
+    print('nvcc can compile a CUDA runtime probe')
 
     include_roots, context, generated, needs_generated = _torch_cuda_headers()
     missing = []
@@ -275,7 +257,8 @@ def main():
         )
         return 1
 
-    compiler, gcc_major = _gcc_major()
+    compiler = compiler_args[1] if compiler_args else None
+    gcc_major = _gcc_major(compiler)
     max_gcc = _max_supported_gcc(getattr(torch.version, 'cuda', None))
     if compiler and gcc_major and max_gcc and gcc_major > max_gcc:
         print(
