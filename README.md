@@ -123,6 +123,8 @@ Download repository:
 
 You also need a CUDA toolkit whose `nvcc` matches the PyTorch CUDA build, plus a working NVIDIA driver. If compilation cannot find CUDA, set `CUDA_HOME`, for example `export CUDA_HOME=/usr/local/cuda`.
 
+Both `build.sh` scripts check the toolkit before compiling. CUDA 10.1 and later expect `$CUDA_HOME/include/crt/host_defines.h`. If that file is missing, reinstall the CUDA development headers for the same toolkit version reported by `torch.version.cuda`. Copying `host_defines.h` into a new `crt/` directory makes that include recurse and does not fix the build. The check looks for PyTorch CUDA headers under both `torch/include` and the older `torch/lib/include` layout, and it requires `c10/cuda/impl/cuda_cmake_macros.h` only when the installed headers include that file. On Linux, set `CC` to choose the host compiler for both the `nvcc` probe and CUDA extension builds. With `CC` unset, both use the host compiler selected by `nvcc`. The compiler also needs a GCC release supported by that CUDA version: CUDA 10.1 supports GCC 8, and CUDA 11.8 supports GCC 11. If the error is `c10/cuda/impl/cuda_cmake_macros.h: No such file or directory`, reinstall PyTorch in the current environment; headers from `/usr/include/c10` belong to a different libtorch and cannot be mixed in.
+
 Before building Pytorch extensions, be sure you have `pytorch >= 1.0.0` in the **current** Python environment:
     
     $ python -c "import torch; print(torch.__version__, torch.version.cuda)"

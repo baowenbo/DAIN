@@ -1,3 +1,6 @@
+import os
+
+
 # References: https://developer.nvidia.com/cuda-gpus
 _CANDIDATE_ARCHES = [
     '37',  # Tesla K80
@@ -150,8 +153,14 @@ def _gencode_args():
     return args
 
 
+def nvcc_host_compiler_args():
+    """Use the same explicit CUDA host compiler in the build and preflight."""
+    compiler = os.environ.get('CC')
+    return ['-ccbin', compiler] if compiler and os.name != 'nt' else []
+
+
 _cxx_standard = _cxx_std()
-nvcc_args = _gencode_args()
+nvcc_args = nvcc_host_compiler_args() + _gencode_args()
 if _torch_version() == (1, 0):
     nvcc_args.append('-DDAIN_LEGACY_ATEN')
 # CUDA kernels include ATen/ATen.h, so nvcc needs the same dialect as the host
