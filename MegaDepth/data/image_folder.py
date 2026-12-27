@@ -15,6 +15,8 @@ import sys
 from skimage.transform import resize
 from skimage import io
 
+IMG_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.ppm', '.bmp', '.pgm', '.tif', '.tiff', '.webp']
+
 
 
 def make_dataset(list_dir):

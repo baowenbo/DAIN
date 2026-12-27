@@ -4,18 +4,18 @@ import torch.nn as nn
 from torch.autograd import Variable
 from torch.autograd import gradcheck
 
-#from modules.InterpolationModule import InterpolationModule
-#from modules.FilterInterpolationModule import FilterInterpolationModule
-#from modules.FlowProjectionModule import FlowProjectionModule
+from my_package.Interpolation import InterpolationModule
+from my_package.FilterInterpolation import FilterInterpolationModule, AdaptiveWeightInterpolationModule
+from my_package.FlowProjection import FlowProjectionModule
 from my_package.DepthFlowProjection import DepthFlowProjectionModule
-
-#from modules.FilterInterpolationModule import AdaptiveWeightInterpolationModule
-#from modules.SeparableConvModule import SeparableConvModule
+from my_package.SeparableConv import SeparableConvModule
+from my_package.InterpolationCh import InterpolationChModule
+from my_package.SeparableConvFlow import SeparableConvFlowModule
 import time
 import numpy
-#from modules.InterpolationChModule import InterpolationChModule
-#from modules.WeigtedFlowProjectionModule import WeightedFlowProjectionModule
-#from modules.SeparableConvFlowModule import SeparableConvFlowModule
+
+# This helper was referenced by older tests but is not shipped in this repo.
+WeightedFlowProjectionModule = None
 
 def test_SeparableConvFlowModule(input1, input2, input3,filtersize):
     FilterInterpolate = SeparableConvFlowModule(filtersize)
@@ -584,15 +584,15 @@ def test_DepthFlowProjectionModule(input1,input2):
     # input1.data.uniform_()
     # input2.data.uniform_(-5,5)
 
-    # Project = DepthFlowProjectionModule()
+    Project = DepthFlowProjectionModule()
 
-    # t1 = time.time()
+    t1 = time.time()
 
-    # output = Project(input1,input2)
-    # t2 = time.time()
+    output = Project(input1,input2)
+    t2 = time.time()
 
-    # output.backward(output.data)
-    # t3 = time.time()
+    output.backward(output.data)
+    t3 = time.time()
 
 
     # print("CPU Forward and backward time is : " + str(t2-t1) +"s\t" + str(t3-t2) +"s\t")

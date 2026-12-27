@@ -91,7 +91,7 @@ if not os.path.exists(save_path + "/best"+".pth"):
     os.makedirs(save_path,exist_ok=True)
 else:
     if not args.force:
-        raise("please use another uid ")
+        raise Exception("please use another uid ")
     else:
         print("override this uid" + args.uid)
         for m in range(1,10):

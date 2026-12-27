@@ -25,8 +25,18 @@ class DAIN_slowmotion(torch.nn.Module):
         
         self.filter_size = filter_size
         self.training = training
-        self.timestep = timestep        
+        self.timestep = timestep
+        if timestep <= 0 or timestep >= 1:
+            raise ValueError(
+                "timestep must be in (0, 1) for slow-motion interpolation, got {}. "
+                "Use 0.5 for 2x, 0.25 for 4x, and so on.".format(timestep)
+            )
         self.numFrames =int(1.0/timestep) - 1
+        if self.numFrames < 1:
+            raise ValueError(
+                "timestep {} generates 0 intermediate frames. "
+                "Use 0.5 or a smaller value so at least one frame is interpolated.".format(timestep)
+            )
         print("Interpolate " +str( self.numFrames )+ " frames")
         i = 0
         self.initScaleNets_filter,self.initScaleNets_filter1,self.initScaleNets_filter2 = \
@@ -186,8 +196,11 @@ class DAIN_slowmotion(torch.nn.Module):
             STEP 3.5: for training phase, we collect the variables to be penalized.
         '''
         if self.training == True:
-                losses +=[cur_output - cur_input_1]
-                losses += [cur_output_rectified - cur_input_1]                
+                # Slow-motion forward returns a list of frames; supervise the middle one when present.
+                pred = cur_output[len(cur_output)//2] if isinstance(cur_output, list) else cur_output
+                pred_rectified = cur_output_rectified[len(cur_output_rectified)//2] if isinstance(cur_output_rectified, list) else cur_output_rectified
+                losses +=[pred - cur_input_1]
+                losses += [pred_rectified - cur_input_1]
                 offsets +=[cur_offset_output]
                 filters += [cur_filter_output]
         '''

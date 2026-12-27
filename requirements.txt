@@ -1,0 +1,7 @@
+numpy>=1.15.4
+scipy>=1.1.0
+scikit-image>=0.14.1
+imageio>=2.4.1
+matplotlib>=3.0.2
+Pillow>=5.4.1
+tensorboardX>=1.6
