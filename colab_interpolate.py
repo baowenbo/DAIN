@@ -13,7 +13,10 @@ from dain_claymation import claymation_plan
 from AverageMeter import  *
 import shutil
 import datetime
-torch.backends.cudnn.benchmark = True
+torch.backends.cudnn.benchmark = args.use_cudnn and args.cudnn_benchmark
+
+if args.tile_size < 0:
+    raise ValueError("tile_size must be 0 (whole frame) or a positive number of pixels")
 
 timestep = args.time_step
 if not 0 < timestep < 1:
@@ -102,7 +105,7 @@ def load_frame(frame_number):
     return imread(path)
 
 
-def interpolate_pair(frame_1, frame_2):
+def interpolate_tile(frame_1, frame_2):
     X0 = torch.from_numpy(np.transpose(frame_1, (2,0,1)).astype("float32") / 255.0).type(args.dtype)
     X1 = torch.from_numpy(np.transpose(frame_2, (2,0,1)).astype("float32") / 255.0).type(args.dtype)
 
@@ -163,6 +166,34 @@ def interpolate_pair(frame_1, frame_2):
             (1, 2, 0),
         )
         outputs.append(np.round(cropped).astype(numpy.uint8))
+    return outputs
+
+
+def interpolate_pair(frame_1, frame_2):
+    if frame_1.shape != frame_2.shape:
+        raise ValueError("input frame sizes differ: {} and {}".format(frame_1.shape, frame_2.shape))
+    height, width = frame_1.shape[:2]
+    tile_size = args.tile_size
+    if not tile_size or max(height, width) <= tile_size:
+        return interpolate_tile(frame_1, frame_2)
+
+    # Give the model neighboring pixels for motion estimation, then discard
+    # the tile border so replicated padding stays outside the assembled cores.
+    margin = 64
+    outputs = [np.empty_like(frame_1, dtype=np.uint8) for _ in time_offsets]
+    for top in range(0, height, tile_size):
+        bottom = min(top + tile_size, height)
+        padded_top = max(0, top - margin)
+        padded_bottom = min(height, bottom + margin)
+        for left in range(0, width, tile_size):
+            right = min(left + tile_size, width)
+            padded_left = max(0, left - margin)
+            padded_right = min(width, right + margin)
+            region = np.s_[padded_top:padded_bottom, padded_left:padded_right]
+            tile_outputs = interpolate_tile(frame_1[region], frame_2[region])
+            core = np.s_[top-padded_top:bottom-padded_top, left-padded_left:right-padded_left]
+            for output, tile in zip(outputs, tile_outputs):
+                output[top:bottom, left:right] = tile[core]
     return outputs
 
 
