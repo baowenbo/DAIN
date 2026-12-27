@@ -7,6 +7,7 @@ import numpy
 import networks
 from my_args import args
 from dain_io import imread, imsave
+from dain_scene import held_frame_for_offset, is_scene_cut, mean_abs_diff
 from AverageMeter import  *
 import shutil
 import datetime
@@ -88,8 +89,29 @@ while input_frame < final_frame - 1:
             "Missing input frames: {} or {}".format(filename_frame_1, filename_frame_2)
         )
 
-    X0 = torch.from_numpy(np.transpose(imread(filename_frame_1), (2,0,1)).astype("float32") / 255.0).type(args.dtype)
-    X1 = torch.from_numpy(np.transpose(imread(filename_frame_2), (2,0,1)).astype("float32") / 255.0).type(args.dtype)
+    frame_1 = imread(filename_frame_1)
+    frame_2 = imread(filename_frame_2)
+    if is_scene_cut(frame_1, frame_2, args.scene_threshold):
+        print("Scene cut between frames {} and {} (mean abs diff {:.2f}); holding source frames.".format(
+            input_frame, input_frame + 1, mean_abs_diff(frame_1, frame_2)
+        ))
+        interpolated_frame_number = 0
+        shutil.copy(filename_frame_1, os.path.join(output_dir, f"{input_frame:0>5d}{interpolated_frame_number:0>3d}.png"))
+        for time_offset in time_offsets:
+            interpolated_frame_number += 1
+            held = held_frame_for_offset(frame_1, frame_2, time_offset)
+            output_frame_file_path = os.path.join(output_dir, f"{input_frame:0>5d}{interpolated_frame_number:0>3d}.png")
+            imsave(output_frame_file_path, np.asarray(held).astype(numpy.uint8))
+        end_time = time.time()
+        loop_timer.update(end_time - start_time)
+        frames_left = final_frame - input_frame
+        estimated_seconds_left = frames_left * loop_timer.avg
+        estimated_time_left = datetime.timedelta(seconds=estimated_seconds_left)
+        print(f"****** Processed frame {input_frame} | Time per frame (avg): {loop_timer.avg:2.2f}s | Time left: {estimated_time_left} ******************" )
+        continue
+
+    X0 = torch.from_numpy(np.transpose(frame_1, (2,0,1)).astype("float32") / 255.0).type(args.dtype)
+    X1 = torch.from_numpy(np.transpose(frame_2, (2,0,1)).astype("float32") / 255.0).type(args.dtype)
 
     assert (X0.size(1) == X1.size(1))
     assert (X0.size(2) == X1.size(2))
