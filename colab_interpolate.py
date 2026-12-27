@@ -1,3 +1,4 @@
+import math
 import time
 import os
 from torch.autograd import Variable
@@ -14,10 +15,35 @@ import shutil
 import datetime
 torch.backends.cudnn.benchmark = True
 
+timestep = args.time_step
+if not 0 < timestep < 1:
+    raise ValueError(
+        "time_step must be in (0, 1) for interpolation, got {}. "
+        "Use 0.5 for 2x, 0.25 for 4x, and so on.".format(timestep)
+    )
+
+mixer = args.mixer
+if mixer not in ("normal", "claymation"):
+    raise ValueError('mixer must be "normal" or "claymation", got {}'.format(mixer))
+if mixer == "claymation":
+    # Accept fractional NTSC rates aimed at integer 2x output (e.g. 29.97 → 60).
+    if not math.isclose(timestep, 0.5, rel_tol=0, abs_tol=0.001):
+        raise ValueError(
+            "claymation mixer needs a 2x frame-rate increase, got time_step {}".format(timestep)
+        )
+    timestep = 0.5
+
+time_offsets = [kk * timestep for kk in range(1, int(1.0 / timestep))]
+if not time_offsets:
+    raise ValueError(
+        "time_step {} generates 0 intermediate frames. "
+        "Use 0.5 or a smaller value so at least one frame is interpolated.".format(timestep)
+    )
+
 model = networks.__dict__[args.netName](
                                     channel = args.channels,
                                     filter_size = args.filter_size,
-                                    timestep = args.time_step,
+                                    timestep = timestep,
                                     training = False)
 
 if args.use_cuda:
@@ -52,28 +78,6 @@ model = model.eval() # deploy mode
 frames_dir = args.frame_input_dir
 output_dir = args.frame_output_dir
 os.makedirs(output_dir, exist_ok=True)
-
-if args.time_step <= 0 or args.time_step >= 1:
-    raise ValueError(
-        "time_step must be in (0, 1) for interpolation, got {}. "
-        "Use 0.5 for 2x, 0.25 for 4x, and so on.".format(args.time_step)
-    )
-
-timestep = args.time_step
-time_offsets = [kk * timestep for kk in range(1, int(1.0 / timestep))]
-if not time_offsets:
-    raise ValueError(
-        "time_step {} generates 0 intermediate frames. "
-        "Use 0.5 or a smaller value so at least one frame is interpolated.".format(timestep)
-    )
-
-mixer = args.mixer
-if mixer not in ("normal", "claymation"):
-    raise ValueError('mixer must be "normal" or "claymation", got {}'.format(mixer))
-if mixer == "claymation" and abs(timestep - 0.5) > 1e-6:
-    raise ValueError(
-        "claymation mixer needs time_step 0.5 for 2x interpolation, got {}".format(timestep)
-    )
 
 input_frame = args.start_frame - 1
 loop_timer = AverageMeter()

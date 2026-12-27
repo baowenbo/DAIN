@@ -30,16 +30,13 @@ def is_double_frame(frame_a, frame_b, distortion_threshold, distorted_pixel_rati
     )
 
 
-def contains_double_frames(frames, distortion_threshold, distorted_pixel_ratio_limit):
-    for index in range(len(frames) - 1):
-        if is_double_frame(
-            frames[index],
-            frames[index + 1],
-            distortion_threshold,
-            distorted_pixel_ratio_limit,
-        ):
-            return True
-    return False
+def held_neighbor_pair(frames, left, right, distortion_threshold, distorted_pixel_ratio_limit):
+    """A clamped neighbor is the same frame index, not a held drawing."""
+    if left == right:
+        return False
+    return is_double_frame(
+        frames[left], frames[right], distortion_threshold, distorted_pixel_ratio_limit
+    )
 
 
 def neighbor_index(frames, current, target, start_frame, end_frame, scene_threshold):
@@ -100,19 +97,19 @@ def claymation_plan(
             "mid_from": input_frame,
             "mid_to": input_frame + 1,
         }
-    image_a = frames[index_a]
-    image_b = frames[index_b]
-    image_c = frames[input_frame]
-    image_d = frames[index_d]
-    image_e = frames[index_e]
+    held_bc = held_neighbor_pair(
+        frames, index_b, input_frame, distortion_threshold, distorted_pixel_ratio_limit
+    )
+    held_cd = held_neighbor_pair(
+        frames, input_frame, index_d, distortion_threshold, distorted_pixel_ratio_limit
+    )
+    held_de = held_neighbor_pair(
+        frames, index_d, index_e, distortion_threshold, distorted_pixel_ratio_limit
+    )
 
-    if contains_double_frames(
-        [image_b, image_c, image_d], distortion_threshold, distorted_pixel_ratio_limit
-    ):
+    if held_bc or held_cd:
         source = ("mid", ("mid", index_a, input_frame), index_d)
-    elif contains_double_frames(
-        [image_d, image_e], distortion_threshold, distorted_pixel_ratio_limit
-    ):
+    elif held_de:
         source = (
             "mid",
             ("mid", index_b, input_frame),
@@ -121,9 +118,7 @@ def claymation_plan(
     else:
         source = input_frame
 
-    if contains_double_frames(
-        [image_c, image_d, image_e], distortion_threshold, distorted_pixel_ratio_limit
-    ):
+    if (held_cd or held_de) and index_e != index_d:
         midpoint = (
             "mid",
             ("mid", index_b, input_frame),
