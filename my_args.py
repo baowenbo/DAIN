@@ -71,6 +71,10 @@ parser.add_argument('--start_frame', type = int, default = 1, help='first frame 
 parser.add_argument('--end_frame', type = int, default = 100, help='last frame number to process')
 parser.add_argument('--frame_input_dir', type = str, default = '/content/DAIN/input_frames', help='frame input directory')
 parser.add_argument('--frame_output_dir', type = str, default = '/content/DAIN/output_frames', help='frame output directory')
+parser.add_argument('--scene_threshold', type=float, default=0.0,
+                    help='mean absolute RGB difference that marks a scene cut; 0 disables scene splitting')
+parser.add_argument('--seamless', action='store_true',
+                    help='treat the last input frame as a copy of the first frame for loop playback')
 
 args = parser.parse_args()
 
