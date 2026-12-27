@@ -180,7 +180,7 @@ The interpolated results are under `MiddleBurySet/other-result-author/[random nu
 
 `demo_MiddleBury.py` evaluates the Middlebury **OTHER** set and prints interpolation error (IE), PSNR, and SSIM against the ground-truth middle frame. IE is the mean absolute RGB error used by the Middlebury interpolation benchmark; papers also call this NIE. SSIM is computed with `skimage.metrics.structural_similarity`. In the CVPR 2019 paper, Table 1 / Table 4 report OTHER-set IE around 2.04. The EVALUATION set is a different split; Table 3 reports DAIN average IE 4.86 there. An OTHER-set demo average near 4.5 usually means the wrong weights, a different subset, or a failed interpolation, not the published OTHER-set number.
 
-PWC-Net warping now calls `grid_sample(..., align_corners=True)`. That matches the PyTorch 1.0 behavior used to train the released weights. Newer PyTorch defaults `align_corners` to `False`, which shifts the sampling grid and can make interpolated frames drift or shake, especially near the borders.
+PWC-Net warping now calls `grid_sample(..., align_corners=True)`. That matches the PyTorch 1.0 behavior used to train the released weights. Newer PyTorch defaults `align_corners` to `False`, which shifts the sampling grid and can make interpolated frames drift or shake, especially near the borders. PyTorch 1.0 does not accept the `align_corners` keyword, so the warp falls back to the old call on that version.
 
 ### Downloading Results
 Our DAIN model achieves the state-of-the-art performance on the UCF101, Vimeo90K, and Middlebury ([*eval*](https://vision.middlebury.edu/flow/eval/results/results-n1.php) and *other*).
