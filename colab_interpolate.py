@@ -7,7 +7,7 @@ import numpy
 import networks
 from my_args import args
 from dain_io import imread, imsave
-from dain_scene import held_frame_for_offset, is_scene_cut, mean_abs_diff
+from dain_scene import is_scene_cut, mean_abs_diff
 from AverageMeter import  *
 import shutil
 import datetime
@@ -91,7 +91,8 @@ while input_frame < final_frame - 1:
 
     frame_1 = imread(filename_frame_1)
     frame_2 = imread(filename_frame_2)
-    if is_scene_cut(frame_1, frame_2, args.scene_threshold):
+    loop_pair = args.seamless and input_frame + 1 == final_frame
+    if (not loop_pair) and is_scene_cut(frame_1, frame_2, args.scene_threshold):
         print("Scene cut between frames {} and {} (mean abs diff {:.2f}); holding source frames.".format(
             input_frame, input_frame + 1, mean_abs_diff(frame_1, frame_2)
         ))
@@ -99,9 +100,9 @@ while input_frame < final_frame - 1:
         shutil.copy(filename_frame_1, os.path.join(output_dir, f"{input_frame:0>5d}{interpolated_frame_number:0>3d}.png"))
         for time_offset in time_offsets:
             interpolated_frame_number += 1
-            held = held_frame_for_offset(frame_1, frame_2, time_offset)
+            held_path = filename_frame_1 if time_offset < 0.5 else filename_frame_2
             output_frame_file_path = os.path.join(output_dir, f"{input_frame:0>5d}{interpolated_frame_number:0>3d}.png")
-            imsave(output_frame_file_path, np.asarray(held).astype(numpy.uint8))
+            shutil.copy(held_path, output_frame_file_path)
         end_time = time.time()
         loop_timer.update(end_time - start_time)
         frames_left = final_frame - input_frame
