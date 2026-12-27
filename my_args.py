@@ -75,6 +75,12 @@ parser.add_argument('--scene_threshold', type=float, default=0.0,
                     help='mean absolute RGB difference that marks a scene cut; 0 disables scene splitting')
 parser.add_argument('--seamless', action='store_true',
                     help='treat the last input frame as a copy of the first frame for loop playback')
+parser.add_argument('--mixer', type=str, default='normal', choices=['normal', 'claymation'],
+                    help='normal interpolates adjacent frames; claymation smooths held animation drawings at 2x')
+parser.add_argument('--doubleframe_distortion_threshold', type=int, default=20,
+                    help='channel difference above which a pixel counts as changed when detecting held animation frames')
+parser.add_argument('--doubleframe_distorted_pixel_ratio', type=float, default=0.002,
+                    help='adjacent frames are treated as a held drawing when the changed-pixel ratio is below this value')
 
 args = parser.parse_args()
 
