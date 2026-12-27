@@ -1,5 +1,6 @@
 import time
 import os
+import inspect
 from torch.autograd import Variable
 import math
 import torch
@@ -20,10 +21,16 @@ except ImportError:
 
 
 def compute_ssim(gt_rgb, rec_rgb):
-    try:
+    params = inspect.signature(compare_ssim).parameters
+    if "channel_axis" in params:
         return compare_ssim(gt_rgb, rec_rgb, data_range=255, channel_axis=-1)
-    except TypeError:
+    if "multichannel" in params:
         return compare_ssim(gt_rgb, rec_rgb, data_range=255, multichannel=True)
+    scores = [
+        compare_ssim(gt_rgb[..., channel], rec_rgb[..., channel], data_range=255)
+        for channel in range(gt_rgb.shape[-1])
+    ]
+    return float(np.mean(scores))
 
 torch.backends.cudnn.benchmark = True # to speed up the
 
