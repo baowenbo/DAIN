@@ -1,5 +1,6 @@
 import time
 import os
+import inspect
 from torch.autograd import Variable
 import math
 import torch
@@ -12,6 +13,24 @@ from my_args import  args
 
 from dain_io import imread, imsave
 from AverageMeter import  *
+
+try:
+    from skimage.metrics import structural_similarity as compare_ssim
+except ImportError:
+    from skimage.measure import compare_ssim
+
+
+def compute_ssim(gt_rgb, rec_rgb):
+    params = inspect.signature(compare_ssim).parameters
+    if "channel_axis" in params:
+        return compare_ssim(gt_rgb, rec_rgb, data_range=255, channel_axis=-1)
+    if "multichannel" in params:
+        return compare_ssim(gt_rgb, rec_rgb, data_range=255, multichannel=True)
+    scores = [
+        compare_ssim(gt_rgb[..., channel], rec_rgb[..., channel], data_range=255)
+        for channel in range(gt_rgb.shape[-1])
+    ]
+    return float(np.mean(scores))
 
 torch.backends.cudnn.benchmark = True # to speed up the
 
@@ -174,8 +193,9 @@ if DO_MiddleBurryOther:
 
         PIXEL_MAX = 255.0
         psnr = 20 * math.log10(PIXEL_MAX / math.sqrt(mse))
+        ssim = compute_ssim(gt_rgb.astype(np.float64), rec_rgb.astype(np.float64))
 
-        print("interpolation error / PSNR : " + str(round(avg_interp_error_abs,4)) + " / " + str(round(psnr,4)))
+        print("interpolation error / PSNR / SSIM : " + str(round(avg_interp_error_abs,4)) + " / " + str(round(psnr,4)) + " / " + str(round(ssim,4)))
         metrics = "The average interpolation error / PSNR for all images are : " + str(round(interp_error.avg, 4))
         print(metrics)
 
