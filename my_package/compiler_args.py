@@ -115,6 +115,15 @@ def _nvcc_supported_arches():
                 supported.add(token[3:])
         return supported
     except Exception:
+        # CUDA 9 predates --list-gpu-code and does not support Turing or newer.
+        try:
+            version = subprocess.check_output(
+                [_nvcc_path(), '--version'], universal_newlines=True
+            )
+            if 'release 9.' in version:
+                return set(_FALLBACK_ARCHES) - {'75'}
+        except Exception:
+            pass
         return None
 
 
@@ -143,6 +152,8 @@ def _gencode_args():
 
 _cxx_standard = _cxx_std()
 nvcc_args = _gencode_args()
+if _torch_version() == (1, 0):
+    nvcc_args.append('-DDAIN_LEGACY_ATEN')
 # CUDA kernels include ATen/ATen.h, so nvcc needs the same dialect as the host
 # compiler when PyTorch 2.14+ requires C++20. Older nvcc builds keep the
 # previous flag list and rely on the host compiler default.
