@@ -110,7 +110,7 @@ If you find the code and datasets useful in your research, please cite:
 - NVIDIA GPU (We use Titan X (Pascal) with compute = 6.1. `my_package/compiler_args.py` emits every listed GPU arch that the installed `nvcc` supports, and also adds the current GPU arch when CUDA is available.)
 - Python packages listed in `requirements.txt`
 
-The original research environment is still the reference setup. Newer PyTorch / CUDA stacks may need extra compiler flags, but the Python utilities in this branch no longer depend on removed APIs such as `scipy.misc.imread`. `compiler_args.py` selects `-std=c++11` for PyTorch 1.0-1.4, `-std=c++14` for PyTorch 1.5-2.0, and `-std=c++17` for PyTorch 2.1 or newer.
+The original research environment is still the reference setup. Newer PyTorch / CUDA stacks may need extra compiler flags, but the Python utilities in this branch no longer depend on removed APIs such as `scipy.misc.imread`. `compiler_args.py` selects the C++ dialect from the installed `ATen/ATen.h` guard when that header names one, and otherwise uses `-std=c++11` for PyTorch 1.0-1.4, `-std=c++14` for PyTorch 1.5-2.0, `-std=c++17` for PyTorch 2.1-2.13, and `-std=c++20` for PyTorch 2.14 or newer. PyTorch 2.14 headers reject C++17. `nvcc` accepts `-std=c++20` starting with CUDA 12, so a PyTorch 2.14 extension build needs a CUDA 12 toolkit.
 
 ### Installation
 This repository is the DAIN research code. It is not DAIN-App.

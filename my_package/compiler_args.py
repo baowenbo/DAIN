@@ -21,9 +21,65 @@ def _torch_version():
         return 1, 0
 
 
+def _aten_header_paths():
+    paths = []
+    try:
+        import os
+        import torch
+        torch_dir = os.path.dirname(torch.__file__)
+        paths.extend([
+            os.path.join(torch_dir, 'include', 'ATen', 'ATen.h'),
+            os.path.join(torch_dir, 'lib', 'include', 'ATen', 'ATen.h'),
+        ])
+        try:
+            from torch.utils.cpp_extension import include_paths
+            try:
+                include_dirs = include_paths(cuda=True)
+            except TypeError:
+                include_dirs = include_paths(True)
+            for include_dir in include_dirs:
+                paths.append(os.path.join(include_dir, 'ATen', 'ATen.h'))
+        except Exception:
+            pass
+    except Exception:
+        return []
+    unique = []
+    seen = set()
+    for path in paths:
+        if path not in seen:
+            seen.add(path)
+            unique.append(path)
+    return unique
+
+
+def _aten_required_std():
+    """Read the C++ dialect enforced by the installed ATen headers."""
+    try:
+        import os
+        for path in _aten_header_paths():
+            if not os.path.isfile(path):
+                continue
+            with open(path, 'r') as handle:
+                text = handle.read()
+            if 'C++20 or later' in text:
+                return 'c++20'
+            if 'C++17 or later' in text:
+                return 'c++17'
+            if 'C++14 or later' in text:
+                return 'c++14'
+    except Exception:
+        return None
+    return None
+
+
 def _cxx_std():
     """Match the C++ standard required by the installed PyTorch headers."""
+    required = _aten_required_std()
+    if required:
+        return required
     major, minor = _torch_version()
+    if (major, minor) >= (2, 14):
+        return 'c++20'
     if (major, minor) >= (2, 1):
         return 'c++17'
     if (major, minor) >= (1, 5):
@@ -31,18 +87,24 @@ def _cxx_std():
     return 'c++11'
 
 
-def _nvcc_supported_arches():
+def _nvcc_path():
     try:
         import os
-        import subprocess
-        nvcc = 'nvcc'
         cuda_home = os.environ.get('CUDA_HOME') or os.environ.get('CUDA_PATH')
         if cuda_home:
             candidate = os.path.join(cuda_home, 'bin', 'nvcc')
             if os.path.exists(candidate):
-                nvcc = candidate
+                return candidate
+    except Exception:
+        pass
+    return 'nvcc'
+
+
+def _nvcc_supported_arches():
+    try:
+        import subprocess
         output = subprocess.check_output(
-            [nvcc, '--list-gpu-code'],
+            [_nvcc_path(), '--list-gpu-code'],
             stderr=subprocess.STDOUT,
             universal_newlines=True,
         )
@@ -79,5 +141,11 @@ def _gencode_args():
     return args
 
 
+_cxx_standard = _cxx_std()
 nvcc_args = _gencode_args()
-cxx_args = ['-std={}'.format(_cxx_std()), '-w']
+# CUDA kernels include ATen/ATen.h, so nvcc needs the same dialect as the host
+# compiler when PyTorch 2.14+ requires C++20. Older nvcc builds keep the
+# previous flag list and rely on the host compiler default.
+if _cxx_standard == 'c++20':
+    nvcc_args = ['-std=c++20'] + nvcc_args
+cxx_args = ['-std={}'.format(_cxx_standard), '-w']
