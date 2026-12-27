@@ -128,7 +128,7 @@ while input_frame < final_frame - 1:
         X0 = X0.cuda()
         X1 = X1.cuda()
 
-    y_s, offset, filter = model(torch.stack((X0, X1),dim = 0))
+    y_s, offset, filter = model(torch.stack((X0, X1),dim = 1))
     y_ = y_s[args.save_which]
 
     if args.use_cuda:

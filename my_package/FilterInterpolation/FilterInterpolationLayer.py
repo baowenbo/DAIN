@@ -1,5 +1,6 @@
 # this is for wrapping the customized layer
 import torch
+from dain_cuda_runtime import require_cuda_kernels
 from torch.autograd import Function
 from dain_cuda import import_cuda_extension, DAIN_BUILD_HINT
 my_lib = import_cuda_extension('filterinterpolation_cuda', DAIN_BUILD_HINT)
@@ -35,7 +36,7 @@ class FilterInterpolationLayer(Function):
             my_lib.FilterInterpolationLayer_gpu_forward(input1, input2, input3, output)
         else:
             output = torch.FloatTensor(input1.data.size())
-            my_lib.FilterInterpolationLayer_cpu_forward(input1, input2, input3, output)
+            require_cuda_kernels(input1, "FilterInterpolationLayer")
 
         ctx.save_for_backward(input1, input2,input3)
         # the function returns the output to its caller
@@ -68,7 +69,7 @@ class FilterInterpolationLayer(Function):
         else:
             # print("CPU backward")
             # print(gradoutput)
-            err = my_lib.FilterInterpolationLayer_cpu_backward(input1, input2, input3, gradoutput, gradinput1, gradinput2, gradinput3)
+            require_cuda_kernels(input1, "FilterInterpolationLayer")
             # print(err)
             if err != 0 :
                 print(err)
@@ -116,9 +117,7 @@ class WeightLayer(Function):
                 print(err)
         else:
             # output = torch.cuda.FloatTensor(input1.data.size())
-            err = my_lib.WeightLayer_cpu_forward(input1, input2, input3,  output,
-                 self.lambda_e ,  self.lambda_v, self.Nw
-            )
+            require_cuda_kernels(input1, "WeightLayer")
             if err != 0 :
                 print(err)
 
@@ -154,12 +153,7 @@ class WeightLayer(Function):
         else:
             #print("CPU backward")
             # print(gradoutput)
-            err = my_lib.WeightLayer_cpu_backward(
-                    self.input1, self.input2,self.input3, self.output,
-                gradoutput,
-                gradinput1, gradinput2, gradinput3,
-                self.lambda_e, self.lambda_v, self.Nw
-                )
+            require_cuda_kernels(self.input1, "WeightLayer")
             # print(err)
             if err != 0 :
                 print(err)
@@ -205,10 +199,7 @@ class PixelValueLayer(Function):
                 print(err)
         else:
             # output = torch.cuda.FloatTensor(input1.data.size())
-            err = my_lib.PixelValueLayer_cpu_forward(
-                input1,  input3, flow_weights, output,
-                self.sigma_d,    self.tao_r ,  self.Prowindow
-            )
+            require_cuda_kernels(input1, "PixelValueLayer")
             if err != 0 :
                 print(err)
 
@@ -244,12 +235,7 @@ class PixelValueLayer(Function):
         else:
             #print("CPU backward")
             # print(gradoutput)
-            err = my_lib.PixelValueLayer_cpu_backward(
-                self.input1,  self.input3, self.flow_weights,
-                gradoutput,
-                gradinput1,   gradinput3, gradflow_weights,
-                self.sigma_d,    self.tao_r ,  self.Prowindow
-            )
+            require_cuda_kernels(self.input1, "PixelValueLayer")
             # print(err)
             if err != 0 :
                 print(err)
@@ -299,10 +285,7 @@ class PixelWeightLayer(Function):
                 print(err)
         else:
             # output = torch.cuda.FloatTensor(input1.data.size())
-            err = my_lib.PixelWeightLayer_cpu_forward(
-                input3, flow_weights, output,
-                self.sigma_d,    self.tao_r ,  self.Prowindow
-            )
+            require_cuda_kernels(input3, "PixelWeightLayer")
             if err != 0 :
                 print(err)
 
@@ -340,13 +323,7 @@ class PixelWeightLayer(Function):
         else:
             # print("CPU backward")
             # print(gradoutput)
-            err = my_lib.PixelWeightLayer_cpu_backward(
-                self.input3, self.flow_weights, self.output,
-                gradoutput,
-                gradinput3, gradflow_weights,
-                self.threshhold,
-                self.sigma_d,    self.tao_r ,  self.Prowindow
-            )
+            require_cuda_kernels(self.input3, "PixelWeightLayer")
             # print(err)
             if err != 0 :
                 print(err)
@@ -477,10 +454,7 @@ class ReliableWeightLayer(Function):
                 print(err)
         else:
             # output = torch.cuda.FloatTensor(input1.data.size())
-            err = my_lib.ReliableWeightLayer_cpu_forward(
-                input3, output,
-                self.sigma_d,    self.tao_r ,  self.Prowindow
-            )
+            require_cuda_kernels(input3, "ReliableWeightLayer")
             if err != 0 :
                 print(err)
         self.output= output # used for inihibiting some unreliable gradients.
@@ -517,13 +491,7 @@ class ReliableWeightLayer(Function):
         else:
             # print("CPU backward")
             # print(gradoutput)
-            err = my_lib.ReliableWeightLayer_cpu_backward(
-                self.input3, self.output,
-                gradoutput,
-                gradinput3,
-                self.threshhold,
-                self.sigma_d,    self.tao_r ,  self.Prowindow
-            )
+            require_cuda_kernels(self.input3, "ReliableWeightLayer")
             # print(err)
             if err != 0 :
                 print(err)

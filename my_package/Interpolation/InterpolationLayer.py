@@ -1,5 +1,6 @@
 # this is for wrapping the customized layer
 import torch
+from dain_cuda_runtime import require_cuda_kernels
 from torch.autograd import Function
 from dain_cuda import import_cuda_extension, DAIN_BUILD_HINT
 my_lib = import_cuda_extension('interpolation_cuda', DAIN_BUILD_HINT)
@@ -32,8 +33,7 @@ class InterpolationLayer(Function):
             output = torch.cuda.FloatTensor().resize_(input1.size()).zero_()
             my_lib.InterpolationLayer_gpu_forward(input1, input2, output)
         else:
-            output = torch.cuda.FloatTensor(input1.data.size())
-            my_lib.InterpolationLayer_cpu_forward(input1, input2, output)
+            require_cuda_kernels(input1, "InterpolationLayer")
         ctx.save_for_backward(input1, input2)
 
         # the function returns the output to its caller
@@ -66,7 +66,7 @@ class InterpolationLayer(Function):
             # print(gradoutput)
             gradinput1 = torch.FloatTensor().resize_(input1.size()).zero_()
             gradinput2 = torch.FloatTensor().resize_(input2.size()).zero_()
-            err = my_lib.InterpolationLayer_cpu_backward(input1, input2, gradoutput, gradinput1, gradinput2)
+            require_cuda_kernels(input1, "InterpolationLayer")
             # print(err)
         if err != 0 :
             print(err)

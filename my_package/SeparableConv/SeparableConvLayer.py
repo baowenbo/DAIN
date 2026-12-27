@@ -1,5 +1,6 @@
 # this is for wrapping the customized layer
 import torch
+from dain_cuda_runtime import require_cuda_kernels
 from torch.autograd import Function
 import _ext.my_lib as my_lib
 
@@ -47,7 +48,7 @@ class SeparableConvLayer(Function):
 
         else:
             # output = torch.cuda.FloatTensor(input1.data.size())
-            err = my_lib.SeparableConvLayer_cpu_forward(input1, input2,input3, output)
+            require_cuda_kernels(input1, "SeparableConvLayer")
         if err != 0:
             print(err)
         # the function returns the output to its caller
@@ -77,7 +78,7 @@ class SeparableConvLayer(Function):
         else:
             # print("CPU backward")
             # print(gradoutput)
-            err = my_lib.SeparableConvLayer_cpu_backward(self.input1, self.input2, self.input3, gradoutput, gradinput1, gradinput2, gradinput3)
+            require_cuda_kernels(self.input1, "SeparableConvLayer")
             # print(err)
             if err != 0 :
                 print(err)

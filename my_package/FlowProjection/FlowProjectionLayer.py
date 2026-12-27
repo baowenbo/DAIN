@@ -1,5 +1,6 @@
 # this is for wrapping the customized layer
 import torch
+from dain_cuda_runtime import require_cuda_kernels
 from torch.autograd import Function
 from dain_cuda import import_cuda_extension, DAIN_BUILD_HINT
 my_lib = import_cuda_extension('flowprojection_cuda', DAIN_BUILD_HINT)
@@ -35,8 +36,7 @@ class FlowProjectionLayer(Function):
             output = torch.cuda.FloatTensor().resize_(input1.size()).zero_()
             err = my_lib.FlowProjectionLayer_gpu_forward(input1, count,output, fillhole)
         else:
-            output = torch.cuda.FloatTensor(input1.data.size())
-            err = my_lib.FlowProjectionLayer_cpu_forward(input1, count, output, fillhole)
+            require_cuda_kernels(input1, "FlowProjectionLayer")
         if err != 0:
             print(err)
         # output = output/count # to divide the counter
@@ -74,7 +74,7 @@ class FlowProjectionLayer(Function):
             # print("CPU backward")
             # print(gradoutput)
             gradinput1 = torch.FloatTensor().resize_(input1.size()).zero_()
-            err = my_lib.FlowProjectionLayer_cpu_backward(input1, count,  gradoutput, gradinput1)
+            require_cuda_kernels(input1, "FlowProjectionLayer")
             # print(err)
             if err != 0:
                 print(err)
@@ -108,7 +108,7 @@ class FlowFillholelayer(Function):
             err = my_lib.FlowFillholelayer_gpu_forward(input1, output)
         else:
             # output = torch.cuda.FloatTensor(input1.data.size())
-            err = my_lib.FlowFillholelayer_cpu_forward(input1, output)
+            require_cuda_kernels(input1, "FlowFillholelayer")
         if err != 0:
             print(err)
         # output = output/count # to divide the counter

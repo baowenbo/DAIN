@@ -147,7 +147,7 @@ if DO_MiddleBurryOther:
             X0 = X0.cuda()
             X1 = X1.cuda()
         proc_end = time.time()
-        y_s,offset,filter = model(torch.stack((X0, X1),dim = 0))
+        y_s,offset,filter = model(torch.stack((X0, X1),dim = 1))
         y_ = y_s[save_which]
 
         proc_timer.update(time.time() -proc_end)
