@@ -107,10 +107,10 @@ If you find the code and datasets useful in your research, please cite:
 - Cuda & Cudnn (We test with Cuda = 9.0 and Cudnn = 7.0)
 - PyTorch (The customized depth-aware flow projection and other layers require ATen API in PyTorch = 1.0.0)
 - GCC (Compiling PyTorch 1.0.0 extension files (.c/.cu) requires gcc = 4.9.1 and nvcc = 9.0 compilers)
-- NVIDIA GPU (We use Titan X (Pascal) with compute = 6.1. `my_package/compiler_args.py` also emits Volta/Turing arches and the current GPU arch when CUDA is available.)
+- NVIDIA GPU (We use Titan X (Pascal) with compute = 6.1. `my_package/compiler_args.py` emits every listed GPU arch that the installed `nvcc` supports, and also adds the current GPU arch when CUDA is available.)
 - Python packages listed in `requirements.txt`
 
-The original research environment is still the reference setup. Newer PyTorch / CUDA stacks may need extra compiler flags, but the Python utilities in this branch no longer depend on removed APIs such as `scipy.misc.imread`.
+The original research environment is still the reference setup. Newer PyTorch / CUDA stacks may need extra compiler flags, but the Python utilities in this branch no longer depend on removed APIs such as `scipy.misc.imread`. `compiler_args.py` selects the C++ dialect from the installed `ATen/ATen.h` guard when that header names one, and otherwise uses `-std=c++11` for PyTorch 1.0-1.4, `-std=c++14` for PyTorch 1.5-2.0, `-std=c++17` for PyTorch 2.1-2.13, and `-std=c++20` for PyTorch 2.14 or newer. PyTorch 2.14 headers reject C++17. `nvcc` accepts `-std=c++20` starting with CUDA 12, so a PyTorch 2.14 extension build needs a CUDA 12 toolkit.
 
 ### Installation
 This repository is the DAIN research code. It is not DAIN-App.
@@ -182,6 +182,8 @@ The interpolated results are under `MiddleBurySet/other-result-author/[random nu
 
 `demo_MiddleBury.py` evaluates the Middlebury **OTHER** set and prints interpolation error (IE), PSNR, and SSIM against the ground-truth middle frame. IE is the mean absolute RGB error used by the Middlebury interpolation benchmark; papers also call this NIE. SSIM is computed with `skimage.metrics.structural_similarity`. In the CVPR 2019 paper, Table 1 / Table 4 report OTHER-set IE around 2.04. The EVALUATION set is a different split; Table 3 reports DAIN average IE 4.86 there. An OTHER-set demo average near 4.5 usually means the wrong weights, a different subset, or a failed interpolation, not the published OTHER-set number.
 
+PWC-Net warping now calls `grid_sample(..., align_corners=True)`. That matches the PyTorch 1.0 behavior used to train the released weights. Newer PyTorch defaults `align_corners` to `False`, which shifts the sampling grid and can make interpolated frames drift or shake, especially near the borders. PyTorch 1.0 does not accept the `align_corners` keyword, so the warp falls back to the old call on that version.
+
 ### Downloading Results
 Our DAIN model achieves the state-of-the-art performance on the UCF101, Vimeo90K, and Middlebury ([*eval*](https://vision.middlebury.edu/flow/eval/results/results-n1.php) and *other*).
 Download our interpolated results with:
@@ -210,7 +212,7 @@ You may also want to create gif animations by:
 
 Have fun and enjoy yourself!
 
-The Colab notebook can interpolate only a frame range with `START_FRAME` and `END_FRAME`. Frame numbers start at 1. Automatic scene-cut splitting is not included.
+The Colab notebook can interpolate only a frame range with `START_FRAME` and `END_FRAME`. Frame numbers start at 1. `SCENE_SPLIT` holds the nearer source frame across a detected cut instead of interpolating between unrelated shots. The same check is available as `--scene_threshold` in `colab_interpolate.py`; `0` disables it. The threshold is measured on an 8-bit scale, including 16-bit PNG input. `SEAMLESS` still interpolates the wraparound pair from the last frame back to the first frame.
 
 MegaDepth predicts log-depth. DAIN converts it to inverse depth with `1e-6 + 1 / exp(log_depth)` before `DepthFlowProjectionModule`, so the projection layer receives positive depth weights. Optical flow comes from `flownets`; log-depth comes from `depthNet`.
 
@@ -241,7 +243,7 @@ A custom dataset can reuse the Vimeo90K layout: each sample is a folder with `im
 
 The PWC-Net warp grid used to be limited to batch size 3 and `1024x2048`. The warp now grows that cached grid when a larger batch or padded frame is used.
 
-The training and demo scripts now pass frames as `(batch, frames, C, H, W)`, so `nn.DataParallel` can split the batch dimension. The networks still accept the legacy `(frames, batch, C, H, W)` layout when the batch size is not equal to the frame count. The custom `my_package` layers only ship CUDA kernels; CPU tensors raise a clear error instead of calling missing `*_cpu_forward` symbols.
+The training and demo scripts now pass frames as `(batch, frames, C, H, W)`, so `nn.DataParallel` can split the batch dimension. The networks still accept the legacy `(frames, batch, C, H, W)` layout when the batch size is not equal to the frame count. Unpacked frames are copied into dense storage before the CUDA layers run. On recent PyTorch, a batch-size-1 slice can still look contiguous while keeping the stacked-frame stride, and the CUDA kernels then skip the write and return nearly black frames. The custom `my_package` layers only ship CUDA kernels; CPU tensors raise a clear error instead of calling missing `*_cpu_forward` symbols.
 
 Replace the pre-trained `model_weights/best.pth` model with the newly trained `model_weights/[random number]/best.pth` model.
 Then test the new model by executing: 
