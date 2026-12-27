@@ -2,7 +2,7 @@
 set -euo pipefail
 
 echo "Need pytorch>=1.0.0"
-python -c "import torch; print('PyTorch', torch.__version__)"
+python check_cuda_build.py
 
 export PYTHONPATH="${PYTHONPATH:-}:$(pwd)"
 
