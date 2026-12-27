@@ -170,10 +170,12 @@ We are good to go by:
 
     $ CUDA_VISIBLE_DEVICES=0 python demo_MiddleBury.py
 
-The interpolated results are under `MiddleBurySet/other-result-author/[random number]/`, where the `random number` is used to distinguish different runnings. 
+The interpolated results are under `MiddleBurySet/other-result-author/[random number]/`, where the `random number` is used to distinguish different runnings.
+
+`demo_MiddleBury.py` prints interpolation error (IE), PSNR, and SSIM against the Middlebury ground-truth middle frame. IE is the mean absolute RGB error used by the Middlebury interpolation benchmark; papers also call this NIE. SSIM is computed with `skimage.metrics.structural_similarity`. 
 
 ### Downloading Results
-Our DAIN model achieves the state-of-the-art performance on the UCF101, Vimeo90K, and Middlebury ([*eval*](http://vision.middlebury.edu/flow/eval/results/results-n1.php) and *other*).
+Our DAIN model achieves the state-of-the-art performance on the UCF101, Vimeo90K, and Middlebury ([*eval*](https://vision.middlebury.edu/flow/eval/results/results-n1.php) and *other*).
 Download our interpolated results with:
     
 The original result archives were hosted on `vllab1.ucmerced.edu`, which is no longer available. Re-run the demo scripts to regenerate Middlebury interpolations.
@@ -198,8 +200,13 @@ You may also want to create gif animations by:
     $ cd MiddleBurySet/other-result-author/[random number]/Beanbags
     $ convert -delay 1 *.png -loop 0 Beanbags.gif //1*10ms delay 
 
-Have fun and enjoy yourself! 
+Have fun and enjoy yourself!
 
+The Colab notebook can interpolate only a frame range with `START_FRAME` and `END_FRAME`. Frame numbers start at 1. Automatic scene-cut splitting is not included.
+
+MegaDepth predicts log-depth. DAIN converts it to inverse depth with `1e-6 + 1 / exp(log_depth)` before `DepthFlowProjectionModule`, so the projection layer receives positive depth weights. Optical flow comes from `flownets`; log-depth comes from `depthNet`.
+
+The residual rectify blocks use `3x3` convolutions. Figure 4(b) in the paper drawing a `7x7` kernel is a figure error.
 
 ### Training New Models
 Download the Vimeo90K triplet dataset for video frame interpolation task, also see [here](https://github.com/anchen1011/toflow/blob/master/download_dataset.sh) by [Xue et al., IJCV19](https://arxiv.org/abs/1711.09078).
@@ -221,6 +228,10 @@ Run the training script:
     $ CUDA_VISIBLE_DEVICES=0 python train.py --datasetPath /path/to/your/dataset --batch_size 1 --save_which 1 --lr 0.0005 --rectify_lr 0.0005 --flow_lr_coe 0.01 --occ_lr_coe 0.0 --filter_lr_coe 1.0 --ctx_lr_coe 1.0 --alpha 0.0 1.0 --patience 4 --factor 0.2
     
 The optimized models will be saved to the `model_weights/[random number]` directory, where [random number] is generated for different runs.
+
+A custom dataset can reuse the Vimeo90K layout: each sample is a folder with `im1.png`, `im2.png`, and `im3.png`, listed in `tri_trainlist.txt` and `tri_testlist.txt`. The loader currently crops `256x448` patches, so HD frames should be cropped or resized to at least that size before training. Grayscale frames are converted to RGB by `dain_io.imread`.
+
+The PWC-Net warp grid used to be limited to batch size 3 and `1024x2048`. The warp now grows that cached grid when a larger batch or padded frame is used.
 
 Replace the pre-trained `model_weights/best.pth` model with the newly trained `model_weights/[random number]/best.pth` model.
 Then test the new model by executing: 

@@ -139,21 +139,20 @@ class PWCDCNet(nn.Module):
                 if m.bias is not None:
                     m.bias.data.zero_()
 
-        W_MAX = 2048
-        H_MAX = 1024
-        B_MAX = 3
+        ## for saving time on allocating a grid in forward
+        self._init_warp_grid(B_MAX=3, H_MAX=1024, W_MAX=2048)
+        # self.mask_base = Variable(torch.cuda.FloatTensor().resize_(B_MAX,).zero_() + 1)
+
+    def _init_warp_grid(self, B_MAX, H_MAX, W_MAX):
         xx = torch.arange(0, W_MAX).view(1,-1).cuda().repeat(H_MAX,1)
         yy = torch.arange(0, H_MAX).view(-1,1).cuda().repeat(1,W_MAX)
         xx = xx.view(1,1,H_MAX,W_MAX).repeat(B_MAX,1,1,1)
         yy = yy.view(1,1,H_MAX,W_MAX).repeat(B_MAX,1,1,1)
         grid = torch.cat((xx,yy),1).float()
-
-        ## for saving time on allocating a grid in forward
         self.W_MAX = W_MAX
         self.H_MAX = H_MAX
         self.B_MAX = B_MAX
         self.grid = Variable(grid, requires_grad=False)
-        # self.mask_base = Variable(torch.cuda.FloatTensor().resize_(B_MAX,).zero_() + 1)
 
 
     def warp(self, x, flo):
@@ -175,7 +174,8 @@ class PWCDCNet(nn.Module):
         # # if x.is_cuda:
         # #     grid = grid.cuda()
         # vgrid = Variable(grid) + flo
-        assert(B <= self.B_MAX and H <= self.H_MAX and W <= self.W_MAX)
+        if B > self.B_MAX or H > self.H_MAX or W > self.W_MAX:
+            self._init_warp_grid(max(B, self.B_MAX), max(H, self.H_MAX), max(W, self.W_MAX))
         vgrid = self.grid[:B,:,:H,:W] +flo
 
         # scale grid to [-1,1] 
