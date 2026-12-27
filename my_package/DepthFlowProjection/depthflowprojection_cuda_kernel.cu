@@ -370,7 +370,7 @@ int DepthFlowProjection_gpu_forward_kernel(
         printf("BLOCKDIMX revised to %d, BLOCKDIMY revised to %d \n", BLOCKDIMX,BLOCKDIMY);
 //    printf("I am here\n");
 	//extract the data of CudaTensor and use kernel to calculate.
-	AT_DISPATCH_FLOATING_TYPES(input1.type(), "DepthFlowProjection_gpu_forward", ([&] {
+	AT_DISPATCH_FLOATING_TYPES(input1.scalar_type(), "DepthFlowProjection_gpu_forward", ([&] {
 
 	DepthFlowProjection_gpu_forward_kernelfunc<<<grid,block,0, stream >>>(
 			nElement, //to let the nummous
@@ -379,7 +379,7 @@ int DepthFlowProjection_gpu_forward_kernel(
             input2_b_stride,input2_c_stride,input2_h_stride,input2_w_stride,
             count_b_stride,count_c_stride,count_h_stride,count_w_stride,
 
-			input1.data<scalar_t>(),input2.data<scalar_t>(),count.data<scalar_t>(),output.data<scalar_t>()
+			input1.data_ptr<scalar_t>(),input2.data_ptr<scalar_t>(),count.data_ptr<scalar_t>(),output.data_ptr<scalar_t>()
 			);
 			
 	}));
@@ -392,7 +392,7 @@ int DepthFlowProjection_gpu_forward_kernel(
 	}
 //    printf("I am there\n");
 
-	AT_DISPATCH_FLOATING_TYPES(input1.type(), "DepthFlowProjectionAveraging", ([&] {
+	AT_DISPATCH_FLOATING_TYPES(input1.scalar_type(), "DepthFlowProjectionAveraging", ([&] {
 
     DepthFlowProjectionAveraging_kernelfunc<<<grid,block,0,stream>>>(
     		nElement, //to let the nummous
@@ -401,7 +401,7 @@ int DepthFlowProjection_gpu_forward_kernel(
 			input2_b_stride,input2_c_stride,input2_h_stride,input2_w_stride,
             count_b_stride,count_c_stride,count_h_stride,count_w_stride,
 
-			input1.data<scalar_t>(),input2.data<scalar_t>(),count.data<scalar_t>(),output.data<scalar_t>()
+			input1.data_ptr<scalar_t>(),input2.data_ptr<scalar_t>(),count.data_ptr<scalar_t>(),output.data_ptr<scalar_t>()
     );
 		}));
 
@@ -420,7 +420,7 @@ int DepthFlowProjection_gpu_forward_kernel(
     if(fillhole){
 
 //        printf("use flow fill hole\n");
-	AT_DISPATCH_FLOATING_TYPES(input1.type(), "DepthFlowFillhole", ([&] {
+	AT_DISPATCH_FLOATING_TYPES(input1.scalar_type(), "DepthFlowFillhole", ([&] {
 
         DepthFlowFillhole_kernelfunc<<<grid,block,0,stream>>>(
     		nElement, //to let the nummous
@@ -429,7 +429,7 @@ int DepthFlowProjection_gpu_forward_kernel(
             input2_b_stride,input2_c_stride,input2_h_stride,input2_w_stride,
             count_b_stride,count_c_stride,count_h_stride,count_w_stride,
 
-			input1.data<scalar_t>(),input2.data<scalar_t>(),count.data<scalar_t>(),output.data<scalar_t>()
+			input1.data_ptr<scalar_t>(),input2.data_ptr<scalar_t>(),count.data_ptr<scalar_t>(),output.data_ptr<scalar_t>()
         );
 		}));
 
@@ -478,7 +478,7 @@ int DepthFlowProjection_gpu_backward_kernel(
 	grid = dim3( (w + BLOCKDIMX - 1)/ BLOCKDIMX, (h + BLOCKDIMY - 1) / BLOCKDIMY, batch);
     if(BLOCKDIMX != 32 || BLOCKDIMY != 16||DEBUG)
         printf("BLOCKDIMX revised to %d, BLOCKDIMY revised to %d \n", BLOCKDIMX,BLOCKDIMY);
-	AT_DISPATCH_FLOATING_TYPES(input1.type(), "DepthFlowProjection_gpu_backward", ([&] {
+	AT_DISPATCH_FLOATING_TYPES(input1.scalar_type(), "DepthFlowProjection_gpu_backward", ([&] {
 
 	DepthFlowProjection_gpu_backward_kernelfunc <<<grid,block,0, stream>>>(
 			nElement, //to let the nummous
@@ -487,8 +487,8 @@ int DepthFlowProjection_gpu_backward_kernel(
 			input2_b_stride,input2_c_stride,input2_h_stride,input2_w_stride,
             count_b_stride,count_c_stride,count_h_stride,count_w_stride,
 
-			input1.data<scalar_t>(),input2.data<scalar_t>(),count.data<scalar_t>(),output.data<scalar_t>(),
-			gradoutput.data<scalar_t>(), gradinput1.data<scalar_t>(), gradinput2.data<scalar_t>()
+			input1.data_ptr<scalar_t>(),input2.data_ptr<scalar_t>(),count.data_ptr<scalar_t>(),output.data_ptr<scalar_t>(),
+			gradoutput.data_ptr<scalar_t>(), gradinput1.data_ptr<scalar_t>(), gradinput2.data_ptr<scalar_t>()
 			);
 					}));
 

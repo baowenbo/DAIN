@@ -489,7 +489,7 @@ int FilterInterpolationLayer_gpu_forward_kernel(
     if(BLOCKDIMX != 32 || BLOCKDIMY != 16||DEBUG)
         printf("BLOCKDIMX revised to %d, BLOCKDIMY revised to %d \n", BLOCKDIMX,BLOCKDIMY);
 	//extract the data of CudaTensor and use kernel to calculate.
-		AT_DISPATCH_FLOATING_TYPES(input1.type(), "DepthFlowProjection_gpu_backward", ([&] {
+		AT_DISPATCH_FLOATING_TYPES(input1.scalar_type(), "DepthFlowProjection_gpu_backward", ([&] {
 FilterInterpolationLayer_gpu_forward_kernelfunc<<<grid,block,0, stream >>>(
 			nElement, //to let the nummous
 			w,h,channel,filter_size,
@@ -497,7 +497,7 @@ FilterInterpolationLayer_gpu_forward_kernelfunc<<<grid,block,0, stream >>>(
 			input2_b_stride,input2_c_stride,input2_h_stride,input2_w_stride,
 			input3_b_stride,input3_c_stride,input3_h_stride,input3_w_stride,
 
-			input1.data<scalar_t>(),input2.data<scalar_t>(),input3.data<scalar_t>(), output.data<scalar_t>()
+			input1.data_ptr<scalar_t>(),input2.data_ptr<scalar_t>(),input3.data_ptr<scalar_t>(), output.data_ptr<scalar_t>()
 			);
  					}));
 
@@ -548,7 +548,7 @@ int FilterInterpolationLayer_gpu_backward_kernel(
 //    cudaMemset((void*)gradinput2, 0, input2_b_stride * batch * sizeof(float));
 //    cudaMemset((void*)gradinput3, 0, input3_b_stride * batch * sizeof(float));
 
-			AT_DISPATCH_FLOATING_TYPES(input1.type(), "DepthFlowProjection_gpu_backward", ([&] {
+			AT_DISPATCH_FLOATING_TYPES(input1.scalar_type(), "DepthFlowProjection_gpu_backward", ([&] {
 FilterInterpolationLayer_gpu_backward_kernelfunc <<<grid,block,0, stream>>>(
 			nElement, //to let the nummous
 			w,h,channel,filter_size,
@@ -557,8 +557,8 @@ FilterInterpolationLayer_gpu_backward_kernelfunc <<<grid,block,0, stream>>>(
 			input3_b_stride,input3_c_stride,input3_h_stride,input3_w_stride,
 
 
-			input1.data<scalar_t>(), 			input2.data<scalar_t>(),         input3.data<scalar_t>(),  			gradoutput.data<scalar_t>(),
-			gradinput1.data<scalar_t>(), 			gradinput2.data<scalar_t>(),     gradinput3.data<scalar_t>()
+			input1.data_ptr<scalar_t>(), 			input2.data_ptr<scalar_t>(),         input3.data_ptr<scalar_t>(),  			gradoutput.data_ptr<scalar_t>(),
+			gradinput1.data_ptr<scalar_t>(), 			gradinput2.data_ptr<scalar_t>(),     gradinput3.data_ptr<scalar_t>()
 			);
  					}));
 

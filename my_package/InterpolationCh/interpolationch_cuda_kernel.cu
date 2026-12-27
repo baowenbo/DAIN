@@ -234,14 +234,14 @@ int InterpolationChLayer_gpu_forward_kernel(
     if(BLOCKDIMX != 32 || BLOCKDIMY != 16||DEBUG)
         printf("BLOCKDIMX revised to %d, BLOCKDIMY revised to %d \n", BLOCKDIMX,BLOCKDIMY);
 	//extract the data of CudaTensor and use kernel to calculate.
-		AT_DISPATCH_FLOATING_TYPES(input1.type(), "InterpolationChLayer_gpu_forward_kernelfunc", ([&] {
+		AT_DISPATCH_FLOATING_TYPES(input1.scalar_type(), "InterpolationChLayer_gpu_forward_kernelfunc", ([&] {
 	InterpolationChLayer_gpu_forward_kernelfunc<<<grid,block,0, stream >>>(
 			nElement, //to let the nummous
 			w,h,channel,
 			input1_b_stride,input1_c_stride,input1_h_stride,input1_w_stride,
 			input2_b_stride,input2_c_stride,input2_h_stride,input2_w_stride,
 
-			input1.data<scalar_t>(),input2.data<scalar_t>(),output.data<scalar_t>()
+			input1.data_ptr<scalar_t>(),input2.data_ptr<scalar_t>(),output.data_ptr<scalar_t>()
 			);
  					}));
 
@@ -288,18 +288,18 @@ int InterpolationChLayer_gpu_backward_kernel(
 	grid = dim3( (w + BLOCKDIMX - 1)/ BLOCKDIMX, (h + BLOCKDIMY - 1) / BLOCKDIMY, batch);
     if(BLOCKDIMX != 32 || BLOCKDIMY != 16||DEBUG)
         printf("BLOCKDIMX revised to %d, BLOCKDIMY revised to %d \n", BLOCKDIMX,BLOCKDIMY);
-			AT_DISPATCH_FLOATING_TYPES(input1.type(), "InterpolationChLayer_gpu_backward_kernelfunc", ([&] {
+			AT_DISPATCH_FLOATING_TYPES(input1.scalar_type(), "InterpolationChLayer_gpu_backward_kernelfunc", ([&] {
 InterpolationChLayer_gpu_backward_kernelfunc <<<grid,block,0, stream>>>(
 			nElement, //to let the nummous
 			w,h,channel,
 			input1_b_stride,input1_c_stride,input1_h_stride,input1_w_stride,
 			input2_b_stride,input2_c_stride,input2_h_stride,input2_w_stride,
 
-			input1.data<scalar_t>(),
-			input2.data<scalar_t>(),
-			gradoutput.data<scalar_t>(),
-			gradinput1.data<scalar_t>(),
-			gradinput2.data<scalar_t>()
+			input1.data_ptr<scalar_t>(),
+			input2.data_ptr<scalar_t>(),
+			gradoutput.data_ptr<scalar_t>(),
+			gradinput1.data_ptr<scalar_t>(),
+			gradinput2.data_ptr<scalar_t>()
 			);
  					}));
 
