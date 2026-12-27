@@ -14,6 +14,14 @@ from correlation_package.modules.corr import Correlation
 import numpy as np
 
 
+def _grid_sample(input, grid):
+    # PyTorch < 1.3 has no align_corners argument; its default matches True.
+    try:
+        return nn.functional.grid_sample(input, grid, align_corners=True)
+    except TypeError:
+        return nn.functional.grid_sample(input, grid)
+
+
 
 
 
@@ -162,9 +170,9 @@ class PWCDCNet(nn.Module):
         vgrid[:,1,:,:] = 2.0*vgrid[:,1,:,:]/max(H-1,1)-1.0
 
         vgrid = vgrid.permute(0,2,3,1)        
-        output = nn.functional.grid_sample(x, vgrid)
+        output = _grid_sample(x, vgrid)
         mask = torch.autograd.Variable(torch.ones(x.size())).cuda()
-        mask = nn.functional.grid_sample(mask, vgrid)
+        mask = _grid_sample(mask, vgrid)
 
         # if W==128:
             # np.save('mask.npy', mask.cpu().data.numpy())
@@ -393,9 +401,9 @@ class PWCDCNet_old(nn.Module):
         vgrid[:,1,:,:] = 2.0*vgrid[:,1,:,:]/max(H-1,1)-1.0
 
         vgrid = vgrid.permute(0,2,3,1)        
-        output = nn.functional.grid_sample(x, vgrid)
+        output = _grid_sample(x, vgrid)
         mask = torch.autograd.Variable(torch.ones(x.size())).cuda()
-        mask = nn.functional.grid_sample(mask, vgrid)
+        mask = _grid_sample(mask, vgrid)
         
         mask[mask<0.999] = 0
         mask[mask>0] = 1
