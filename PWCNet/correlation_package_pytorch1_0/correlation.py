@@ -1,7 +1,15 @@
+import os
+import sys
 import torch
 from torch.nn.modules.module import Module
 from torch.autograd import Function
-import correlation_cuda
+
+_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+
+from dain_cuda import import_cuda_extension, CORRELATION_BUILD_HINT
+correlation_cuda = import_cuda_extension('correlation_cuda', CORRELATION_BUILD_HINT)
 
 
 class CorrelationFunction(Function):

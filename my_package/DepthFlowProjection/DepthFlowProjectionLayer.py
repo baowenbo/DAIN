@@ -2,7 +2,8 @@
 import torch
 from torch.autograd import Function
 #import _ext.my_lib as my_lib
-import depthflowprojection_cuda as my_lib
+from dain_cuda import import_cuda_extension, DAIN_BUILD_HINT
+my_lib = import_cuda_extension('depthflowprojection_cuda', DAIN_BUILD_HINT)
 
 class DepthFlowProjectionLayer(Function):
     def __init__(self,requires_grad):

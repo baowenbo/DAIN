@@ -11,6 +11,34 @@ BEST_PTH_FALLBACK_URL="https://huggingface.co/Anthonyg5005/DAIN-backup/resolve/m
 MEGADEPTH_URL="https://huggingface.co/Anthonyg5005/DAIN-backup/resolve/main/checkpoints/best_generalization_net_G.pth"
 PWCNET_URL="https://huggingface.co/Anthonyg5005/DAIN-backup/resolve/main/checkpoints/pwc_net.pth.tar"
 
+BEST_PTH_SHA256="4362bf96e8fb2b2dd4297161d3f9f8d1b0410c274c99d96f02a98bb04d61f4c0"
+MEGADEPTH_SHA256="54cfe4b5fc7b2763aae047a8477cad5d23e3ab9230d64b088c879a69ea4b6e59"
+PWCNET_SHA256="862f65ab73f1074e3f1bd7bfdcdc0eddb9b3fe5ed98dd8f2acb01b1122b37acc"
+
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | awk '{print $1}'
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$1" | awk '{print $1}'
+  else
+    echo "Need sha256sum or shasum to verify $1" >&2
+    return 1
+  fi
+}
+
+verify_checksum() {
+  local dest="$1"
+  local expected="$2"
+  local actual
+  actual="$(sha256_of "$dest")"
+  if [[ "$actual" != "$expected" ]]; then
+    echo "Checksum mismatch for $dest" >&2
+    echo "  expected $expected" >&2
+    echo "  got      $actual" >&2
+    return 1
+  fi
+}
+
 fetch() {
   local url="$1"
   local dest="$2"
@@ -26,17 +54,19 @@ fetch() {
 
 download() {
   local dest="$1"
-  shift
+  local expected="$2"
+  shift 2
   mkdir -p "$(dirname "$dest")"
-  if [[ -f "$dest" ]]; then
+  if [[ -f "$dest" ]] && verify_checksum "$dest" "$expected"; then
     echo "Already exists: $dest"
     return
   fi
+  rm -f "$dest"
   local url
   for url in "$@"; do
     echo "Downloading $dest"
     echo "  from $url"
-    if fetch "$url" "$dest"; then
+    if fetch "$url" "$dest" && verify_checksum "$dest" "$expected"; then
       return
     fi
     echo "Download failed: $url" >&2
@@ -46,9 +76,9 @@ download() {
   exit 1
 }
 
-download "$ROOT/model_weights/best.pth" "$BEST_PTH_URL" "$BEST_PTH_FALLBACK_URL"
-download "$ROOT/MegaDepth/checkpoints/test_local/best_generalization_net_G.pth" "$MEGADEPTH_URL"
-download "$ROOT/PWCNet/pwc_net.pth.tar" "$PWCNET_URL"
+download "$ROOT/model_weights/best.pth" "$BEST_PTH_SHA256" "$BEST_PTH_URL" "$BEST_PTH_FALLBACK_URL"
+download "$ROOT/MegaDepth/checkpoints/test_local/best_generalization_net_G.pth" "$MEGADEPTH_SHA256" "$MEGADEPTH_URL"
+download "$ROOT/PWCNet/pwc_net.pth.tar" "$PWCNET_SHA256" "$PWCNET_URL"
 
 echo "Pretrained weights are ready."
 echo "  $ROOT/model_weights/best.pth"

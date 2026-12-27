@@ -35,6 +35,10 @@ if args.use_cuda:
 
 args.SAVED_MODEL = './model_weights/best.pth'
 if os.path.exists(args.SAVED_MODEL):
+    if os.path.getsize(args.SAVED_MODEL) < 90 * 1024 * 1024:
+        raise RuntimeError(
+            "Pretrained weights at {} look incomplete. Re-run: bash download_pretrained.sh".format(args.SAVED_MODEL)
+        )
     print("The testing model weight is: " + args.SAVED_MODEL)
     map_location = None if args.use_cuda and torch.cuda.is_available() else 'cpu'
     pretrained_dict = torch.load(args.SAVED_MODEL, map_location=map_location)

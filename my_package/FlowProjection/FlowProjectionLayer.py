@@ -1,7 +1,8 @@
 # this is for wrapping the customized layer
 import torch
 from torch.autograd import Function
-import flowprojection_cuda as my_lib
+from dain_cuda import import_cuda_extension, DAIN_BUILD_HINT
+my_lib = import_cuda_extension('flowprojection_cuda', DAIN_BUILD_HINT)
 
 #Please check how the STN FUNCTION is written :
 #https://github.com/fxia22/stn.pytorch/blob/master/script/functions/gridgen.py
